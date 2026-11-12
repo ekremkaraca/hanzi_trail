@@ -929,6 +929,26 @@ Rubocop clean.
 
 ---
 
+### Finding 43 — review empty-state title ignored the HSK level filter
+
+**Category:** Correctness / UX
+
+`empty_state_title` read `params[:source]`, `params[:story_status]` and
+`params[:category]` directly — bypassing the shared `filter_params` — and had
+no `hsk_level` branch. An empty HSK-level queue therefore fell through to the
+generic "No cards due right now." instead of naming the level. Two comments
+also still said "three filter keys" even though `FilterParams` defines four.
+
+**Fix applied:** build the title from `filter_params`; add an `hsk_level`
+branch using `Flashcard.hsk_level_label` ("new-3" → "HSK 3"); read the other
+branches from the same hash; correct the stale comments. Added a controller
+test for the empty HSK-level queue. Full suite 442 runs, 1309 assertions,
+0 failures; Rubocop clean.
+
+**Commit:** (this commit)
+
+---
+
 ## Status Summary
 
 | # | Finding | Status | Commit |
@@ -975,6 +995,7 @@ Rubocop clean.
 | 40 | Two flaky tests (clock race + non-idempotent load_tasks) | ✅ Resolved | (this commit) |
 | 41 | Show page queried last_reviewed_at twice | ✅ Resolved | (this commit) |
 | 42 | Review::Queue carried an unused session | ✅ Resolved | (this commit) |
+| 43 | Empty-state title ignored the HSK level filter | ✅ Resolved | (this commit) |
 
 All findings from this audit pass have been resolved. Current state:
 - Tests: 438 runs, 1299 assertions, 0 failures, 0 errors, 0 skips

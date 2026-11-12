@@ -258,6 +258,15 @@ class ReviewsControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "No technical cards are due right now"
   end
 
+  test "show displays empty state for an hsk level queue when no cards are due" do
+    Flashcard.update_all(next_review_at: 1.day.from_now)
+
+    get review_url(hsk_level: "new-3")
+
+    assert_response :success
+    assert_includes response.body, "No HSK 3 cards are due right now"
+  end
+
   test "show displays review progress" do
     flashcards(:network).update!(next_review_at: 1.minute.ago)
 
