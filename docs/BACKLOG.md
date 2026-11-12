@@ -8,9 +8,13 @@ Known deferred work, each item citing where it came from.
   (`sync_story_status` only produces missing/curated; the form doesn't
   permit it), yet filters and badges offer it. Either wire a curation
   workflow that sets it or drop the status. Origin: audit §1.
-- **Per-user review attribution** — `review_attempts.user_id` (nullable)
-  when multi-user stats matter; today all practice feeds global stats.
-  Origin: auth design discussion.
+- **Per-user SRS state (multi-user expansion)** — when a second learner
+  needs independent progress, move scheduling state off `flashcards` into
+  a per-user join table (`user_card_states`), add `review_attempts.user_id`,
+  and scope Scheduler/Queue/Streak/Stats/new-card budget per user. Adding
+  `user_id` to attempts alone attributes the log but does not stop
+  scheduling interference. Expand/contract migration; see decision §39.
+  Origin: auth design discussion; scoped by the Option-0 decision.
 
 ## Auth hardening
 
