@@ -67,16 +67,21 @@ module Review
     end
 
     test "first-ever good schedules 3 days and starts the streak at 1" do
-      flashcard = fresh_due_card
-      scheduler = Review::Scheduler.new(flashcard: flashcard, rating: "good")
+      # Freeze time so the scheduler's timestamp and the assertion's
+      # 3.days.from_now read the same clock; otherwise a second-boundary race
+      # makes the two .to_i values differ by 1.
+      freeze_time do
+        flashcard = fresh_due_card
+        scheduler = Review::Scheduler.new(flashcard: flashcard, rating: "good")
 
-      scheduler.call
-      flashcard.reload
+        scheduler.call
+        flashcard.reload
 
-      # Interval keys off the PRE-update streak, so the first Good is the base.
-      assert_equal 3.days.from_now.to_i, flashcard.next_review_at.to_i
-      assert_equal 1, flashcard.success_streak
-      assert_equal 2.5, flashcard.ease
+        # Interval keys off the PRE-update streak, so the first Good is the base.
+        assert_equal 3.days.from_now.to_i, flashcard.next_review_at.to_i
+        assert_equal 1, flashcard.success_streak
+        assert_equal 2.5, flashcard.ease
+      end
     end
 
     test "consecutive goods grow the interval 7.5d then 18.7d" do
