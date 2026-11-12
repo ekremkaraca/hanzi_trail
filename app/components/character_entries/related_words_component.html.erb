@@ -5,7 +5,7 @@
     <div class="related-word-list">
       <% cards.each do |card| %>
         <%= link_to flashcard_path(card), class: "related-word-card" do %>
-          <strong><%= card.character %></strong>
+          <strong lang="zh-Hans"><%= card.character %></strong>
           <span><%= card.pinyin %></span>
           <small><%= card.meaning %></small>
         <% end %>

@@ -1,1 +1,2 @@
+<% content_for :title, @flashcard.character %>
 <%= render Flashcards::Show::PageComponent.new(flashcard: @flashcard, session: session) %>
