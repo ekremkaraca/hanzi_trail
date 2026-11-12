@@ -28,6 +28,7 @@ module Audio
         when :too_many_requests then Faraday::TooManyRequestsError.new("the response is 429")
         when :server_error then Faraday::ServerError.new("the response is 500")
         when :client_error then Faraday::ClientError.new("the response is 401")
+        when :connection_failed then Faraday::ConnectionFailed.new("connection refused")
         end
       end
     end
@@ -99,6 +100,21 @@ module Audio
 
       assert_equal "mp3-ok", @tts.synthesize(ssml: "<speak/>")
       assert_equal [1], @slept
+    end
+
+    test "retries connection failures like timeouts, then succeeds" do
+      @tts = make_tts([:connection_failed, "mp3-ok"])
+
+      assert_equal "mp3-ok", @tts.synthesize(ssml: "<speak/>")
+      assert_equal [1], @slept
+    end
+
+    test "gives up with SynthesisError after MAX_ATTEMPTS connection failures" do
+      script = Array.new(AzureTts::MAX_ATTEMPTS, :connection_failed)
+      @tts = make_tts(script)
+
+      assert_raises(AzureTts::SynthesisError) { @tts.synthesize(ssml: "<speak/>") }
+      assert_equal AzureTts::MAX_ATTEMPTS - 1, @slept.size
     end
 
     test "gives up with SynthesisError after MAX_ATTEMPTS 429s" do

@@ -683,6 +683,27 @@ Full suite green (426 runs, 1271 assertions); Rubocop clean.
 
 ---
 
+### Finding 31 — Azure TTS aborted on transient connection failures instead of retrying
+
+**Category:** Reliability — unhandled transient network error
+
+`Audio::AzureTts#synthesize` retried `Faraday::TooManyRequestsError` and
+`Faraday::ServerError` (which covers timeouts) and failed fast on
+`Faraday::ClientError`. But `Faraday::ConnectionFailed` — a refused/reset/DNS
+failure raised by the adapter with no response — subclasses `Faraday::Error`
+directly, so it escaped both rescues and aborted an overnight render on a
+transient network blip instead of retrying.
+
+**Fix applied:** Add `Faraday::ConnectionFailed` to the retry rescue so it backs
+off and retries like a timeout, then surfaces `SynthesisError` after
+MAX_ATTEMPTS. Added two tests (a connection failure retries then succeeds;
+MAX_ATTEMPTS connection failures give up with SynthesisError). Full suite green
+(428 runs, 1275 assertions); Rubocop clean.
+
+**Commit:** (this commit)
+
+---
+
 ## Status Summary
 
 | # | Finding | Status | Commit |
@@ -717,9 +738,10 @@ Full suite green (426 runs, 1271 assertions); Rubocop clean.
 | 28 | CharacterLinker prune check-then-destroy race | ✅ Resolved | (this commit) |
 | 29 | Scheduler INTERVAL_FLOOR unreachable dead code | ✅ Resolved | (this commit) |
 | 30 | FlashcardCharacter missing uniqueness validations | ✅ Resolved | (this commit) |
+| 31 | Azure TTS ConnectionFailed not retried | ✅ Resolved | (this commit) |
 
 All findings from this audit pass have been resolved. Current state:
-- Tests: 426 runs, 1271 assertions, 0 failures, 0 errors, 0 skips
+- Tests: 428 runs, 1275 assertions, 0 failures, 0 errors, 0 skips
 - Brakeman: 0 security warnings
 - Bundler-audit: no vulnerabilities (Rails 8.1.4.1)
 - Rubocop: 2 autocorrectable layout offenses, both in uncommitted WIP files
