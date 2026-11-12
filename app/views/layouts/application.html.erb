@@ -1,7 +1,7 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
   <head>
-    <title>HanziTrail</title>
+    <title><%= content_for?(:title) ? "#{yield(:title)} · HanziTrail" : "HanziTrail" %></title>
     <meta name="viewport" content="width=device-width,initial-scale=1">
 
     <%= csrf_meta_tags %>

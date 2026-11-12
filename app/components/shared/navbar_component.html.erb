@@ -7,7 +7,7 @@
 >
   <div class="hanzi-navbar-inner">
     <%= helpers.link_to root_path, class: "hanzi-brand" do %>
-      <span class="hanzi-logo">网</span>
+      <span class="hanzi-logo" lang="zh-Hans">网</span>
       <strong>HanziTrail</strong>
     <% end %>
 
@@ -35,6 +35,8 @@
       <% if Current.user %>
         <span class="hanzi-nav-user"><%= Current.user.email_address %></span>
         <%= button_to "Sign out", session_path, method: :delete, class: "btn btn--sm btn--ghost", data: { action: "click->navbar#close" } %>
+      <% else %>
+        <%= nav_link("Sign in", new_session_path) %>
       <% end %>
     </div>
   </div>
