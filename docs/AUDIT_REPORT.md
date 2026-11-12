@@ -865,6 +865,33 @@ left in place). `db/schema.rb` shrank by 77 lines; full suite green
 
 ---
 
+### Finding 40 — two flaky tests made the suite non-deterministic
+
+**Category:** Test reliability
+
+Two intermittent failures surfaced while verifying the drops above:
+
+1. `scheduler_test.rb` "first-ever good schedules 3 days" compared
+   `next_review_at.to_i` against `3.days.from_now.to_i` WITHOUT `freeze_time`,
+   so the scheduler and the assertion sampled the clock at different instants
+   (a one-second boundary race). Every sibling test already froze time.
+2. Both rake-task tests called `Rails.application.load_tasks`, which is NOT
+   idempotent — it `load`s every `.rake` file on each call and Rake APPENDS a
+   duplicate action block to an already-defined task. With two test classes
+   loading it, `users:create` ran twice per invoke; the second save aborted
+   "email already taken", and the uncaught `SystemExit` killed a parallel
+   worker ("result not reported").
+
+**Fix applied:** wrap the scheduler assertion in `freeze_time`; guard both
+rake tests with `load_tasks unless Rake::Task.task_defined?(…)` so tasks load
+once; rescue `SystemExit` in the users:create test so any abort is an ordinary
+assertion failure, never a worker crash. Verified five consecutive full
+parallel runs green (438 runs, 1299 assertions, 0 failures); Rubocop clean.
+
+**Commit:** (this commit)
+
+---
+
 ## Status Summary
 
 | # | Finding | Status | Commit |
@@ -908,6 +935,7 @@ left in place). `db/schema.rb` shrank by 77 lines; full suite green
 | 37 | audio public URL key not encoded | ✅ Resolved | (this commit) |
 | 38 | source fetcher plaintext/size/tempfile | ✅ Resolved | (this commit) |
 | 39 | Dead sentence tables (schema drift) | ✅ Resolved | (this commit) |
+| 40 | Two flaky tests (clock race + non-idempotent load_tasks) | ✅ Resolved | (this commit) |
 
 All findings from this audit pass have been resolved. Current state:
 - Tests: 438 runs, 1299 assertions, 0 failures, 0 errors, 0 skips

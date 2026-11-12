@@ -3,7 +3,10 @@ require "rake"
 
 class AudioRenderScopeTest < ActiveSupport::TestCase
   setup do
-    Rails.application.load_tasks
+    # load_tasks is NOT idempotent: it `load`s every .rake file each call, and
+    # Rake appends a duplicate action block to an already-defined task. Loading
+    # twice would run the task twice per invoke. Load only if not present yet.
+    Rails.application.load_tasks unless Rake::Task.task_defined?("audio:render")
     @task = Rake::Task["audio:render"]
     @task.reenable
     @original_stderr = $stderr
