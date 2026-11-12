@@ -615,6 +615,32 @@ injection attempt is escaped and the document stays well-formed with no
 
 ---
 
+### Finding 28 — CharacterLinker prune was a check-then-destroy race
+
+**Category:** Concurrency — data loss (cascading delete of another card's link)
+
+`CharacterLinker#call` pruned orphaned entries with
+`entry.destroy if entry.deletable?`. `deletable?` is a SELECT (no card's
+character string references the entry) and `destroy` is a separate statement
+that cascades via `dependent: :destroy`. A concurrent relink could add a link
+to the entry between the check and the destroy, and the cascade would delete
+that fresh link — silently stripping a hanzi from another card's breakdown
+(the same mutilation the `deletable?` guard was written to prevent).
+
+**Fix applied:** Replace the check-then-destroy with the atomic prune already
+used by `Flashcard#prune_orphaned_character_entries`:
+`CharacterEntry.where(id: …).where.missing(:flashcard_characters).delete_all`.
+"No remaining links" is evaluated inside the single DELETE statement, and
+`delete_all` runs no callbacks, so nothing cascades. The link-based condition
+also replaces the racy character-string LIKE check. Added a test: relinking a
+card away from a shared entry keeps the entry and the other card's link, while
+a truly orphaned entry is pruned. Full suite green (424 runs, 1267 assertions,
+0 failures); Rubocop clean.
+
+**Commit:** (this commit)
+
+---
+
 ## Status Summary
 
 | # | Finding | Status | Commit |
@@ -646,9 +672,10 @@ injection attempt is escaped and the document stays well-formed with no
 | 25 | HSK migration deleted review history before validating replacement | ✅ Resolved | (this commit) |
 | 26 | Solid bootstrap dropped data / skipped tables on a partial schema | ✅ Resolved | (this commit) |
 | 27 | Curator hanzi interpolated raw into SSML (injection) | ✅ Resolved | (this commit) |
+| 28 | CharacterLinker prune check-then-destroy race | ✅ Resolved | (this commit) |
 
 All findings from this audit pass have been resolved. Current state:
-- Tests: 423 runs, 1263 assertions, 0 failures, 0 errors, 0 skips
+- Tests: 424 runs, 1267 assertions, 0 failures, 0 errors, 0 skips
 - Brakeman: 0 security warnings
 - Bundler-audit: no vulnerabilities (Rails 8.1.4.1)
 - Rubocop: 2 autocorrectable layout offenses, both in uncommitted WIP files
