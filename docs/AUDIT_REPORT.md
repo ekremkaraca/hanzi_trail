@@ -534,6 +534,37 @@ assertions, 0 failures); Rubocop clean on both touched files.
 
 ---
 
+### Finding 25 — HSK migration could delete review history before validating its replacement
+
+**Category:** Data integrity — destructive task without a preflight
+
+`hsk:migrate_to_v3` destroyed every HSK 2.0 card — cascading to its
+`review_attempts` — before checking that the five HSK 3.0 replacement
+files (`vendor/datasets/hsk/new/1.json` … `5.json`) were present and
+usable. If any file was missing or malformed (an incomplete dataset
+download, a typo'd path), the task deleted the old deck and then raised
+partway through the import, leaving the deck half-migrated with review
+history gone and no way back.
+
+**Fix applied:** Added `HskImporter.validate_dataset!(path)` — a class
+method that raises `ImportError` for a missing file, invalid JSON, or a
+non-array payload — and extracted the migration into `HskMigrator`, which
+preflights all five files before deleting anything. The rake task is now a
+thin wrapper. Deliberately chose a preflight over wrapping the whole
+migration in one transaction: `HskImporter` commits in chunks so a killed
+production run keeps its progress and can resume; an outer transaction
+would roll back every chunk and defeat that. Preflight removes the
+data-loss path while preserving resumability. Progress now goes through
+`Rails.logger` (service convention) rather than `puts`. Added unit tests
+for `validate_dataset!` and real-file migrator tests (missing file,
+malformed file, and a complete migration) asserting the old cards and
+their review history survive a failed preflight. Full suite green (416
+runs, 1240 assertions, 0 failures); Rubocop clean on all touched files.
+
+**Commit:** (this commit)
+
+---
+
 ## Status Summary
 
 | # | Finding | Status | Commit |
@@ -562,9 +593,10 @@ assertions, 0 failures); Rubocop clean on both touched files.
 | 22 | Show-pinyin preference was unreachable on phones | ✅ Resolved | (this commit) |
 | 23 | Rails 8.1.4 advisories (CI bundler-audit gate red) | ✅ Resolved | (this commit) |
 | 24 | Pre-rendered audio blocked by CSP (no media-src) | ✅ Resolved | (this commit) |
+| 25 | HSK migration deleted review history before validating replacement | ✅ Resolved | (this commit) |
 
 All findings from this audit pass have been resolved. Current state:
-- Tests: 409 runs, 1221 assertions, 0 failures, 0 errors, 0 skips
+- Tests: 416 runs, 1240 assertions, 0 failures, 0 errors, 0 skips
 - Brakeman: 0 security warnings
 - Bundler-audit: no vulnerabilities (Rails 8.1.4.1)
 - Rubocop: 2 autocorrectable layout offenses, both in uncommitted WIP files
