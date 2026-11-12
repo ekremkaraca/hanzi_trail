@@ -804,6 +804,24 @@ it loads cleanly and keeps the valid reading. Full suite green (434 runs,
 
 ---
 
+### Finding 37 — audio public URL did not encode the object key
+
+**Category:** Robustness (latent)
+
+`AudioStorage.public_url` interpolated the R2 object key straight into the
+URL. Keys are currently always URL-safe (`words/<id>-<voice>.mp3`), so this
+was latent — but a key carrying a space, `#`, or `?` would produce a broken
+URL.
+
+**Fix applied:** URL-encode each path segment (`ERB::Util.url_encode`) while
+preserving the `/` separators. Added a test asserting a key with a space and
+`#` is percent-encoded and the normal key is unchanged. Full suite green
+(435 runs, 1289 assertions); Rubocop clean.
+
+**Commit:** (this commit)
+
+---
+
 ## Status Summary
 
 | # | Finding | Status | Commit |
@@ -844,9 +862,10 @@ it loads cleanly and keeps the valid reading. Full suite green (434 runs,
 | 34 | HSK progress log labels crossed | ✅ Resolved | (this commit) |
 | 35 | SSML builder nil-syllable crash | ✅ Resolved | (this commit) |
 | 36 | pinyin dictionary non-scalar codepoints | ✅ Resolved | (this commit) |
+| 37 | audio public URL key not encoded | ✅ Resolved | (this commit) |
 
 All findings from this audit pass have been resolved. Current state:
-- Tests: 434 runs, 1288 assertions, 0 failures, 0 errors, 0 skips
+- Tests: 435 runs, 1289 assertions, 0 failures, 0 errors, 0 skips
 - Brakeman: 0 security warnings
 - Bundler-audit: no vulnerabilities (Rails 8.1.4.1)
 - Rubocop: 2 autocorrectable layout offenses, both in uncommitted WIP files

@@ -24,7 +24,10 @@ module AudioStorage
   end
 
   def self.public_url(key)
-    "#{ENV.fetch('R2_CDN_BASE')}/#{key}"
+    # Encode each path segment so a key carrying URL-special characters still
+    # yields a valid URL; the '/' separators between segments are preserved.
+    encoded = key.split("/").map { |segment| ERB::Util.url_encode(segment) }.join("/")
+    "#{ENV.fetch('R2_CDN_BASE')}/#{encoded}"
   end
 
   # Injectable for tests (a real client would need live credentials).
