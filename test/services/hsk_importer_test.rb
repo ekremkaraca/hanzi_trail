@@ -41,6 +41,36 @@ class HskImporterTest < ActiveSupport::TestCase
     assert_match(/Invalid JSON/, error.message)
   end
 
+  test "validate_dataset! returns the parsed entries for a valid file" do
+    path = Rails.root.join("test/fixtures/files/hsk_old_1_sample.json")
+
+    data = HskImporter.validate_dataset!(path)
+
+    assert_kind_of Array, data
+    assert_equal "爱", data.first.fetch("simplified")
+  end
+
+  test "validate_dataset! raises when the file does not exist" do
+    path = Rails.root.join("test/fixtures/files/nonexistent.json")
+
+    error = assert_raises(HskImporter::ImportError) { HskImporter.validate_dataset!(path) }
+    assert_match(/does not exist/, error.message)
+  end
+
+  test "validate_dataset! raises when the JSON is malformed" do
+    path = Rails.root.join("test/fixtures/files/hsk_malformed.json")
+
+    error = assert_raises(HskImporter::ImportError) { HskImporter.validate_dataset!(path) }
+    assert_match(/Invalid JSON/, error.message)
+  end
+
+  test "validate_dataset! raises when the data is not an array" do
+    path = Rails.root.join("test/fixtures/files/hsk_not_an_array.json")
+
+    error = assert_raises(HskImporter::ImportError) { HskImporter.validate_dataset!(path) }
+    assert_match(/must be an array/, error.message)
+  end
+
   test "skips duplicate characters already in the database" do
     Flashcard.create!(
       character: "好",

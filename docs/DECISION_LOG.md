@@ -811,3 +811,24 @@ deploy, then character_entries:fill_pinyin for the new bare entries.
 Commits: `44a9578` (datasets), `8efa704` (stagger+radicals),
 `c1603a4` (migration task), `b239a47` (daily cap), `a0326e4`
 (derived filter), this one (docs).
+
+## 37. HSK migration preflights its replacement before deleting
+
+Finding 25: migrate_to_v3 destroyed the old HSK 2.0 cards (and their
+review_attempts) before checking that the five new-N dataset files were
+present and valid. A missing or malformed file - an incomplete download,
+a typo'd path - left the deck half-migrated with review history gone and
+no way back. The fix validates every replacement file up front
+(HskImporter.validate_dataset!) and only then deletes.
+
+Preflight, not an outer transaction, deliberately: HskImporter commits in
+100-entry chunks so a killed prod run (ssh drop on Fly) keeps its progress
+and a re-run resumes. Wrapping delete+import in one transaction would roll
+back every chunk on any failure and defeat that resumability - trading the
+data-loss bug for a different one. Preflight removes the realistic failure
+(bad or missing dataset) while leaving the chunked, resumable import
+intact. The orchestration moved from the rake task into HskMigrator so the
+preflight is testable with real files (the repo has no mocking framework);
+the task is now a thin wrapper and progress logs via Rails.logger.
+
+Commits: this one.
