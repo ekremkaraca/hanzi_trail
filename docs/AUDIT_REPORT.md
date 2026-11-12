@@ -662,6 +662,27 @@ Rubocop clean.
 
 ---
 
+### Finding 30 — FlashcardCharacter lacked validations backing its unique indexes
+
+**Category:** Data integrity — unhandled DB constraint error
+
+`flashcard_characters` has two unique indexes — (flashcard_id,
+character_entry_id) and (flashcard_id, position) — but the model only validated
+position's presence/numericality. A duplicate link therefore bypassed
+validation and hit the database as an unhandled `RecordNotUnique` (a 500)
+instead of a clean validation error.
+
+**Fix applied:** Add `validates :character_entry_id, uniqueness: { scope:
+:flashcard_id }` and `uniqueness: { scope: :flashcard_id }` on position,
+mirroring both indexes. Added two tests (a duplicate entry link and a duplicate
+position on the same card are rejected with :taken). The CharacterLinker's
+relink (destroy-all then distinct positions) is unaffected — its 8 tests pass.
+Full suite green (426 runs, 1271 assertions); Rubocop clean.
+
+**Commit:** (this commit)
+
+---
+
 ## Status Summary
 
 | # | Finding | Status | Commit |
@@ -695,9 +716,10 @@ Rubocop clean.
 | 27 | Curator hanzi interpolated raw into SSML (injection) | ✅ Resolved | (this commit) |
 | 28 | CharacterLinker prune check-then-destroy race | ✅ Resolved | (this commit) |
 | 29 | Scheduler INTERVAL_FLOOR unreachable dead code | ✅ Resolved | (this commit) |
+| 30 | FlashcardCharacter missing uniqueness validations | ✅ Resolved | (this commit) |
 
 All findings from this audit pass have been resolved. Current state:
-- Tests: 424 runs, 1267 assertions, 0 failures, 0 errors, 0 skips
+- Tests: 426 runs, 1271 assertions, 0 failures, 0 errors, 0 skips
 - Brakeman: 0 security warnings
 - Bundler-audit: no vulnerabilities (Rails 8.1.4.1)
 - Rubocop: 2 autocorrectable layout offenses, both in uncommitted WIP files
