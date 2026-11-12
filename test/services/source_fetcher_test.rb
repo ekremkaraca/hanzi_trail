@@ -77,4 +77,39 @@ class SourceFetcherTest < ActiveSupport::TestCase
     assert_match(/the network is down/, error.message)
     assert_match(%r{https://example.com/sources/pinyin.txt}, error.message)
   end
+
+  test "a plaintext http URL is refused before any request" do
+    connection = FakeConnection.new(FakeResponse.new(200, "data"))
+
+    error = assert_raises(SourceFetcher::FetchError) do
+      SourceFetcher.open("http://example.com/pinyin.txt", connection: connection) { |path| path }
+    end
+
+    assert_match(/refusing plaintext download/, error.message)
+    assert_empty connection.requested_urls
+  end
+
+  test "an oversized body raises naming the url" do
+    connection = FakeConnection.new(FakeResponse.new(200, "x" * 20))
+
+    error = assert_raises(SourceFetcher::FetchError) do
+      SourceFetcher.open(URL, connection: connection, max_bytes: 10) { |path| path }
+    end
+
+    assert_match(/download too large/, error.message)
+  end
+
+  test "the tempfile is removed even when the block raises" do
+    connection = FakeConnection.new(FakeResponse.new(200, "data"))
+    fetched_path = nil
+
+    assert_raises(RuntimeError) do
+      SourceFetcher.open(URL, connection: connection) do |path|
+        fetched_path = path
+        raise "boom"
+      end
+    end
+
+    assert_not File.exist?(fetched_path)
+  end
 end
