@@ -98,6 +98,18 @@ class Flashcard < ApplicationRecord
     pinyin.to_s.unicode_normalize(:nfd).gsub(/\p{Mn}/, "").downcase.strip
   end
 
+  # "new-3" -> "HSK 3" (the 3.0 scheme is the default learners see);
+  # shared by the index filter options and the row badges so both speak
+  # with one voice.
+  def self.hsk_level_label(level)
+    scheme, number = level.split("-", 2)
+    case scheme
+    when "new" then "HSK #{number}"
+    when "old" then "HSK 2.0 (#{number})"
+    else level.humanize
+    end
+  end
+
   def story_missing?
     story_status == "missing"
   end
