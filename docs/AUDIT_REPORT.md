@@ -723,6 +723,29 @@ green (429 runs, 1278 assertions); Rubocop clean.
 
 ---
 
+### Finding 33 — audio.rake render: unvalidated scope + SAMPLE constant pollution
+
+**Category:** Cost protection / namespace hygiene
+
+Two issues in `lib/tasks/audio.rake`:
+1. `audio:render[scope]` narrowed the query only when scope was exactly
+   `"hsk3"`. Any other value — a typo like `"hsk4"` or `"hsK3"` — fell through
+   to the un-narrowed `Flashcard.where(audio_key: nil)` and rendered the WHOLE
+   corpus: a large, paid Azure batch the operator never asked for.
+2. `render_validation` used `const_set(:SAMPLE, …)`, which defines a top-level
+   `Object::SAMPLE` (the task block runs at top-level self), polluting the
+   global namespace and warning on re-run.
+
+**Fix applied:** (1) abort with a clear message unless scope is one of
+`hsk3`/`all`, before any card is touched; added a rake-invocation test proving
+a typo aborts (SystemExit) instead of widening. (2) replaced the constant with
+a local `sample` variable. Full suite green (431 runs, 1282 assertions);
+Rubocop clean.
+
+**Commit:** (this commit)
+
+---
+
 ## Status Summary
 
 | # | Finding | Status | Commit |
@@ -759,9 +782,10 @@ green (429 runs, 1278 assertions); Rubocop clean.
 | 30 | FlashcardCharacter missing uniqueness validations | ✅ Resolved | (this commit) |
 | 31 | Azure TTS ConnectionFailed not retried | ✅ Resolved | (this commit) |
 | 32 | users:create stripped password spaces | ✅ Resolved | (this commit) |
+| 33 | audio.rake scope + SAMPLE pollution | ✅ Resolved | (this commit) |
 
 All findings from this audit pass have been resolved. Current state:
-- Tests: 429 runs, 1278 assertions, 0 failures, 0 errors, 0 skips
+- Tests: 431 runs, 1282 assertions, 0 failures, 0 errors, 0 skips
 - Brakeman: 0 security warnings
 - Bundler-audit: no vulnerabilities (Rails 8.1.4.1)
 - Rubocop: 2 autocorrectable layout offenses, both in uncommitted WIP files
