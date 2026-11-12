@@ -502,6 +502,38 @@ reports no vulnerabilities. Full suite green (408 runs, 1217 assertions,
 
 ---
 
+### Finding 24 — Pre-rendered card audio was silently blocked by the CSP
+
+**Category:** Security / Functionality — Content-Security-Policy misconfiguration
+
+The pre-rendered audio feature (Azure TTS rendered to the R2 CDN) shipped
+behind a Content-Security-Policy that blocked it. `review_controller.js`
+plays a card's audio with `new Audio(url)`, where `url` is the
+cross-origin R2 CDN base (`AudioStorage#public_url`). Browser playback
+through `new Audio()` is governed by the `media-src` directive. The
+policy defined `default-src`, `script-src`, `style-src`, `img-src` and
+friends but no `media-src`, so it fell back to `default-src 'self'` and
+the browser refused every cross-origin audio fetch. The pre-rendered
+path has no `speechSynthesis` fallback, so cards with rendered audio
+played nothing — the feature looked dead, with only a CSP violation in
+the console to explain it.
+
+**Fix applied:** Added `policy.media_src :self, *Array(ENV.fetch("R2_CDN_BASE", nil))`
+to the CSP initializer. `Array()` keeps the directive valid when
+`R2_CDN_BASE` is unset (dev/test without R2). The policy block is
+evaluated once at boot, so the ENV read happens at boot — correct for
+production, where Fly secrets are set before the process starts. Added a
+subprocess regression test (`test/config/content_security_policy_test.rb`)
+that re-runs the real initializer under a controlled ENV and asserts the
+rendered policy for both the configured and unset branches, following
+`production_host_authorization_test.rb` — stubbing ENV around a request
+cannot change a boot-time-built policy. Full suite green (409 runs, 1221
+assertions, 0 failures); Rubocop clean on both touched files.
+
+**Commit:** (this commit)
+
+---
+
 ## Status Summary
 
 | # | Finding | Status | Commit |
@@ -529,9 +561,10 @@ reports no vulnerabilities. Full suite green (408 runs, 1217 assertions,
 | 21 | Voice-unavailable hint was unstyled, centred prose | ✅ Resolved | (this commit) |
 | 22 | Show-pinyin preference was unreachable on phones | ✅ Resolved | (this commit) |
 | 23 | Rails 8.1.4 advisories (CI bundler-audit gate red) | ✅ Resolved | (this commit) |
+| 24 | Pre-rendered audio blocked by CSP (no media-src) | ✅ Resolved | (this commit) |
 
 All findings from this audit pass have been resolved. Current state:
-- Tests: 408 runs, 1217 assertions, 0 failures, 0 errors, 0 skips
+- Tests: 409 runs, 1221 assertions, 0 failures, 0 errors, 0 skips
 - Brakeman: 0 security warnings
 - Bundler-audit: no vulnerabilities (Rails 8.1.4.1)
 - Rubocop: 2 autocorrectable layout offenses, both in uncommitted WIP files
