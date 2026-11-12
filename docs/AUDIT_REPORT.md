@@ -746,6 +746,26 @@ Rubocop clean.
 
 ---
 
+### Finding 34 — HSK import progress log had its labels crossed
+
+**Category:** Observability
+
+`HskImporter#say_progress` formatted the line as
+`{processed}/{imported} entries processed, {total} imported` — but `processed`
+counts entries seen, `imported` counts new cards created, and `total` is the
+file size. So the "X/Y entries processed" ratio used the import count as its
+denominator and the "imported" figure showed the file size.
+
+**Fix applied:** corrected the template to
+`{processed}/{total} entries processed, {imported} imported` (the keyword
+arguments were already right; only the placeholders were crossed). Added a
+test capturing the debug log and asserting the corrected format. Full suite
+green (432 runs, 1284 assertions); Rubocop clean.
+
+**Commit:** (this commit)
+
+---
+
 ## Status Summary
 
 | # | Finding | Status | Commit |
@@ -783,9 +803,10 @@ Rubocop clean.
 | 31 | Azure TTS ConnectionFailed not retried | ✅ Resolved | (this commit) |
 | 32 | users:create stripped password spaces | ✅ Resolved | (this commit) |
 | 33 | audio.rake scope + SAMPLE pollution | ✅ Resolved | (this commit) |
+| 34 | HSK progress log labels crossed | ✅ Resolved | (this commit) |
 
 All findings from this audit pass have been resolved. Current state:
-- Tests: 431 runs, 1282 assertions, 0 failures, 0 errors, 0 skips
+- Tests: 432 runs, 1284 assertions, 0 failures, 0 errors, 0 skips
 - Brakeman: 0 security warnings
 - Bundler-audit: no vulnerabilities (Rails 8.1.4.1)
 - Rubocop: 2 autocorrectable layout offenses, both in uncommitted WIP files
