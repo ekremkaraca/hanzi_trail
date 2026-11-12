@@ -822,6 +822,25 @@ preserving the `/` separators. Added a test asserting a key with a space and
 
 ---
 
+### Finding 38 — source fetcher: plaintext downloads, no size ceiling, tempfile leak
+
+**Category:** Robustness / hardening (dev workflow)
+
+`SourceFetcher` downloads a source dictionary when a rake task is not given a
+local path. Three gaps: it accepted `http://` (plaintext), had no ceiling on
+the response body, and wrote/flushed the tempfile OUTSIDE the begin/ensure —
+so an IO error during write/flush leaked the tempfile and its bytes.
+
+**Fix applied:** refuse `http://` with a clear FetchError; cap the body at
+`MAX_BYTES` (50 MB, injectable for tests) and raise past it; move write/flush
+inside the begin/ensure so `close!` always runs. Added tests: plaintext URL
+refused before any request, oversized body raises, tempfile removed even when
+the block raises. Full suite green (438 runs, 1299 assertions); Rubocop clean.
+
+**Commit:** (this commit)
+
+---
+
 ## Status Summary
 
 | # | Finding | Status | Commit |
@@ -863,9 +882,10 @@ preserving the `/` separators. Added a test asserting a key with a space and
 | 35 | SSML builder nil-syllable crash | ✅ Resolved | (this commit) |
 | 36 | pinyin dictionary non-scalar codepoints | ✅ Resolved | (this commit) |
 | 37 | audio public URL key not encoded | ✅ Resolved | (this commit) |
+| 38 | source fetcher plaintext/size/tempfile | ✅ Resolved | (this commit) |
 
 All findings from this audit pass have been resolved. Current state:
-- Tests: 435 runs, 1289 assertions, 0 failures, 0 errors, 0 skips
+- Tests: 438 runs, 1299 assertions, 0 failures, 0 errors, 0 skips
 - Brakeman: 0 security warnings
 - Bundler-audit: no vulnerabilities (Rails 8.1.4.1)
 - Rubocop: 2 autocorrectable layout offenses, both in uncommitted WIP files
