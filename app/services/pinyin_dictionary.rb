@@ -174,7 +174,13 @@ class PinyinDictionary
     match = codepoint.strip.match(/\AU\+([0-9A-F]{4,6})\z/)
     return if match.nil?
 
-    match[1].to_i(16).chr(Encoding::UTF_8)
+    value = match[1].to_i(16)
+    # The regex admits up to U+FFFFFF, but UTF-8 only encodes scalar values
+    # up to U+10FFFF and never the surrogate block — .chr would raise
+    # RangeError and abort the whole parse on one bad line.
+    return if value > 0x10FFFF || value.between?(0xD800, 0xDFFF)
+
+    value.chr(Encoding::UTF_8)
   end
 
   def build_inventory

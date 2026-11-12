@@ -1,4 +1,5 @@
 require "test_helper"
+require "tempfile"
 
 class PinyinDictionaryTest < ActiveSupport::TestCase
   FIXTURE = Rails.root.join("test/fixtures/files/pinyin_sample.txt")
@@ -63,5 +64,20 @@ class PinyinDictionaryTest < ActiveSupport::TestCase
     error = assert_raises(ArgumentError) { PinyinDictionary.load("missing/nope.txt") }
 
     assert_match(/not found/, error.message)
+  end
+
+  test "skips codepoints that are not valid UTF-8 scalar values" do
+    Tempfile.create("pinyin_bad_codepoints") do |file|
+      file.write(<<~DATA)
+        U+7F51: wǎng  # 网
+        U+D800: bad  # surrogate
+        U+110000: bad  # beyond Unicode
+        U+FFFFFF: bad  # six hex digits, still out of range
+      DATA
+      file.flush
+
+      dictionary = PinyinDictionary.load(file.path)
+      assert_equal "wǎng", dictionary.raw_for("网")
+    end
   end
 end
