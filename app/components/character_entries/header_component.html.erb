@@ -1,26 +1,40 @@
 <article class="character-entry-card">
-  <h1 class="character-entry-symbol">
-    <%= character_entry.character %>
-  </h1>
+  <%# Glyph beside its readings/meaning instead of a giant half-empty box
+     with the text stranded underneath (#audit 16). %>
+  <div class="character-entry-hero">
+    <h1 class="character-entry-symbol" lang="zh-Hans">
+      <%= character_entry.character %>
+    </h1>
 
-  <p class="text-soft mt-3">
-    <%= pinyin_text %>
-    <% if alternate_pinyin_text %>
-      <span class="text-dim">(<%= alternate_pinyin_text %>)</span>
-    <% end %>
-  </p>
+    <div class="character-entry-hero-meta">
+      <p class="text-soft mb-2">
+        <%= pinyin_text %>
+        <% if alternate_pinyin_text %>
+          <span class="text-dim">(<%= alternate_pinyin_text %>)</span>
+        <% end %>
+      </p>
 
-  <p class="mt-4">
-    <strong>Meaning:</strong>
-    <%= meaning_text %>
-  </p>
+      <% if meaning_present? %>
+        <p class="mb-2">
+          <strong>Meaning:</strong>
+          <%= character_entry.meaning %>
+        </p>
+      <% elsif can_edit? %>
+        <p class="mb-2">
+          <%= link_to "Add meaning", edit_character_entry_path(character_entry), class: "btn btn--sm btn--ghost" %>
+        </p>
+      <% else %>
+        <p class="text-dim mb-2">No meaning added yet.</p>
+      <% end %>
 
-  <% if show_radical? %>
-    <p class="mt-2">
-      <strong>Radical:</strong>
-      <%= character_entry.radical %>
-    </p>
-  <% end %>
+      <% if show_radical? %>
+        <p class="mb-0">
+          <strong>Radical:</strong>
+          <%= character_entry.radical %>
+        </p>
+      <% end %>
+    </div>
+  </div>
 
   <% if show_notes? %>
     <div class="prose mt-4">

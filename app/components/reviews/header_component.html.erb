@@ -1,13 +1,14 @@
-<%# DRY: header holds the title + remaining count (hidden on mobile). %>
-<div class="hidden-mobile mb-4">
+<%# DRY: header holds the title + remaining count. The h1 must survive on
+   mobile (the card glyph is an h2), so only the tagline and count box hide. %>
+<div class="mb-4">
   <div class="flex flex--between flex--gap">
     <div>
       <h1>Review</h1>
-      <p class="text-dim">Learn a little every day. You've got this.</p>
+      <p class="text-dim hidden-mobile">Learn a little every day. You've got this.</p>
     </div>
 
     <% if remaining_due_count.present? %>
-      <div class="review-count-box" aria-label="Cards remaining: <%= remaining_due_count %>">
+      <div class="review-count-box hidden-mobile" aria-label="Cards remaining: <%= remaining_due_count %>">
         <span class="text-dim">Remaining</span>
         <strong><%= remaining_due_count %></strong>
       </div>
