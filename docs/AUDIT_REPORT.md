@@ -565,6 +565,32 @@ runs, 1240 assertions, 0 failures); Rubocop clean on all touched files.
 
 ---
 
+### Finding 26 — Solid bootstrap could drop data or skip tables on a partial schema
+
+**Category:** Data integrity — coarse idempotency guard over a destructive load
+
+`db:prepare_solid` loads the Solid Cache/Queue/Cable schema dumps, each of
+which creates its tables with `force: :cascade`. The guard checked a single
+representative table per dump (`solid_queue_jobs` for the queue), but the
+queue dump defines 11 tables. Two partial-state failures followed: if the
+representative was present but siblings were missing, the task skipped and
+left the schema incomplete; if the representative was absent but another
+queue table held rows, loading the dump dropped that data.
+
+**Fix applied:** Extracted the decision into `SolidSchemaBootstrap`, which
+reads every table a dump defines (from the dump itself, so the guard cannot
+drift) and only loads a dump when none of its tables exist. A wholly-present
+dump is skipped; a partially-present one aborts with the present/missing
+lists rather than let `force: :cascade` drop rows. The rake task is a thin
+wrapper. Added tests with a plain connection double against the real dumps
+(fresh, complete, partial, representative-only, missing file). Full suite
+green (421 runs, 1258 assertions, 0 failures); Rubocop clean; the task's
+skip path verified end-to-end against the test database.
+
+**Commit:** (this commit)
+
+---
+
 ## Status Summary
 
 | # | Finding | Status | Commit |
@@ -594,9 +620,10 @@ runs, 1240 assertions, 0 failures); Rubocop clean on all touched files.
 | 23 | Rails 8.1.4 advisories (CI bundler-audit gate red) | ✅ Resolved | (this commit) |
 | 24 | Pre-rendered audio blocked by CSP (no media-src) | ✅ Resolved | (this commit) |
 | 25 | HSK migration deleted review history before validating replacement | ✅ Resolved | (this commit) |
+| 26 | Solid bootstrap dropped data / skipped tables on a partial schema | ✅ Resolved | (this commit) |
 
 All findings from this audit pass have been resolved. Current state:
-- Tests: 416 runs, 1240 assertions, 0 failures, 0 errors, 0 skips
+- Tests: 421 runs, 1258 assertions, 0 failures, 0 errors, 0 skips
 - Brakeman: 0 security warnings
 - Bundler-audit: no vulnerabilities (Rails 8.1.4.1)
 - Rubocop: 2 autocorrectable layout offenses, both in uncommitted WIP files
