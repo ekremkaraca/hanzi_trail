@@ -12,9 +12,10 @@ module Flashcards
 
       # DRY: shared "X ago" / "Never" formatting (moved from FlashcardsHelper)
       def last_reviewed_text
-        return "Never" if flashcard.last_reviewed_at.blank?
+        reviewed_at = flashcard.last_reviewed_at
+        return "Never" if reviewed_at.blank?
 
-        "#{helpers.time_ago_in_words(flashcard.last_reviewed_at)} ago"
+        "#{helpers.time_ago_in_words(reviewed_at)} ago"
       end
 
       def active_review_path
