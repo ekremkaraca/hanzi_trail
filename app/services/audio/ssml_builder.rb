@@ -40,6 +40,10 @@ module Audio
 
       syllables = PinyinNormalizer.syllables(flashcard.pinyin, target_count: hanzi_count)
 
+      # Unsegmentable pinyin (malformed, or no chart-valid split) comes back
+      # nil — surface it as a mismatch instead of a NoMethodError on .size.
+      raise MismatchError, "#{flashcard.character}: pinyin '#{flashcard.pinyin}' could not be segmented into syllables" if syllables.nil?
+
       # Erhua is the one legitimate mismatch: 儿 is written as a hanzi but
       # pronounced as the -r rhotacization of the previous syllable, so a
       # card ending in 儿 comes back one syllable short. Anything else

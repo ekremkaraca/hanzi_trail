@@ -58,5 +58,12 @@ module Audio
 
       assert_raises(SsmlBuilder::MismatchError) { @builder.call(card) }
     end
+
+    test "unsegmentable pinyin is a mismatch, not a NoMethodError" do
+      card = Flashcard.new(character: "网", pinyin: "wǎng!")
+
+      error = assert_raises(SsmlBuilder::MismatchError) { @builder.call(card) }
+      assert_match(/could not be segmented/, error.message)
+    end
   end
 end

@@ -766,6 +766,24 @@ green (432 runs, 1284 assertions); Rubocop clean.
 
 ---
 
+### Finding 35 — SSML builder crashed on unsegmentable pinyin
+
+**Category:** Robustness
+
+`PinyinNormalizer.syllables` returns nil when a card's pinyin cannot be split
+into chart-valid syllables (malformed input, or no valid split). `SsmlBuilder`
+called `syllables.size` / `.join` on the result without a nil check, so such a
+card raised `NoMethodError` instead of the builder's own `MismatchError`.
+
+**Fix applied:** raise `MismatchError` ("pinyin … could not be segmented into
+syllables") when the normalizer returns nil, before the count comparison.
+Added a test (hanzi + unsegmentable pinyin → MismatchError, not NoMethodError).
+Full suite green (433 runs, 1287 assertions); Rubocop clean.
+
+**Commit:** (this commit)
+
+---
+
 ## Status Summary
 
 | # | Finding | Status | Commit |
@@ -804,9 +822,10 @@ green (432 runs, 1284 assertions); Rubocop clean.
 | 32 | users:create stripped password spaces | ✅ Resolved | (this commit) |
 | 33 | audio.rake scope + SAMPLE pollution | ✅ Resolved | (this commit) |
 | 34 | HSK progress log labels crossed | ✅ Resolved | (this commit) |
+| 35 | SSML builder nil-syllable crash | ✅ Resolved | (this commit) |
 
 All findings from this audit pass have been resolved. Current state:
-- Tests: 432 runs, 1284 assertions, 0 failures, 0 errors, 0 skips
+- Tests: 433 runs, 1287 assertions, 0 failures, 0 errors, 0 skips
 - Brakeman: 0 security warnings
 - Bundler-audit: no vulnerabilities (Rails 8.1.4.1)
 - Rubocop: 2 autocorrectable layout offenses, both in uncommitted WIP files
