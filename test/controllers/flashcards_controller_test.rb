@@ -337,6 +337,27 @@ class FlashcardsControllerTest < ActionDispatch::IntegrationTest
     assert_select "a[href=?]", page_link.call(2), text: "← Previous"
   end
 
+  test "index shows a result count and page indicator with a top pager" do
+    60.times do |i|
+      Flashcard.create!(
+        character: "数#{format('%03d', i)}",
+        pinyin: "shù",
+        meaning: "countmarker",
+        category: "count_test",
+        source: "curated"
+      )
+    end
+
+    get flashcards_path, params: { category: "count_test" }
+
+    assert_response :success
+    # 60 cards at 50/page = 2 pages; the count respects the active filter.
+    assert_select ".flashcards-results-summary", text: "Page 1 of 2 · 60 cards"
+    # The top pager offers Next without scrolling past 50 rows.
+    assert_select ".flashcards-results-bar a[href=?]",
+                  flashcards_path(category: "count_test", page: 2), text: "Next →"
+  end
+
   test "index treats a bogus page value as the first page" do
     %w[bogus -3 0].each do |page|
       get flashcards_path, params: { page: page }

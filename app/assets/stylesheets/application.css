@@ -1846,3 +1846,18 @@ textarea[data-controller="textarea-autogrow"] {
   .flashcard-show-symbol h1 { font-size: clamp(3.5rem, 20vw, 5rem); }
   .flashcard-understanding-grid { grid-template-columns: 1fr; }
 }
+
+/* Issue 14: result count + page indicator bar above the index table. */
+.flashcards-results-bar {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+}
+
+.flashcards-results-summary { margin: 0; }
+
+/* The shared pager carries mt-4 for its bottom slot; drop it up top. */
+.flashcards-results-bar .flashcards-pagination { margin-top: 0; }
