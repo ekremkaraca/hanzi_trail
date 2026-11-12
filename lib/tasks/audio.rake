@@ -20,12 +20,12 @@ namespace :audio do
     # whatever each voice's lexicon chooses, which is exactly what the
     # ear must judge since <phoneme> hinting is unavailable (rejected
     # with 400 by the endpoint).
-    const_set(:SAMPLE, {
-                sandhi: %w[一样 不过 不好意思 一般 一会儿 不错 不客气],
-                polyphones: %w[行 得了 长大 都是 还有 觉得 音乐 地铁 银行],
-                plain: %w[安静 安排 报纸 比较 表演 冰箱 菜单 参加 操作
-                          试 是 四 十 没事儿 哪儿 女儿]
-              })
+    sample = {
+      sandhi: %w[一样 不过 不好意思 一般 一会儿 不错 不客气],
+      polyphones: %w[行 得了 长大 都是 还有 觉得 音乐 地铁 银行],
+      plain: %w[安静 安排 报纸 比较 表演 冰箱 菜单 参加 操作
+                试 是 四 十 没事儿 哪儿 女儿]
+    }
 
     out = Rails.root.join("tmp/audio_validation")
     FileUtils.rm_rf(out)
@@ -37,7 +37,7 @@ namespace :audio do
       FileUtils.mkdir_p(dir)
       builder = Audio::SsmlBuilder.new(voice: voice_name)
 
-      sample_words = SAMPLE.values.flatten.uniq
+      sample_words = sample.values.flatten.uniq
       puts "Rendering #{sample_words.size} words with #{voice_name}…"
 
       sample_words.each do |word|
@@ -75,6 +75,10 @@ namespace :audio do
   desc "Render missing audio: rails \"audio:render[hsk3]\" or \"audio:render[all]\""
   task :render, [:scope] => :environment do |_, args|
     scope = args[:scope] || "hsk3"
+    # Only two scopes exist. Without this guard a typo ("hsk4", "hsK3", …)
+    # silently falls through to the un-narrowed query and renders the WHOLE
+    # corpus — a large, paid Azure batch the operator never asked for.
+    abort "Unknown scope #{scope.inspect}. Use audio:render[hsk3] or audio:render[all]." unless %w[hsk3 all].include?(scope)
 
     cards = Flashcard.where(audio_key: nil)
     cards = cards.where(hsk_level: "new-3") if scope == "hsk3"
