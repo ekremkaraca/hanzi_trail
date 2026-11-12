@@ -7,7 +7,10 @@ namespace :users do
     password = ENV["USERS_PASSWORD"] || begin
       require "io/console"
       print "Password (min 10 chars): "
-      $stdin.noecho(&:gets).to_s.strip.tap { puts }
+      # chomp, not strip: only drop the Enter newline. strip would silently
+      # eat intentional leading/trailing spaces, creating an account whose
+      # password differs from what the operator typed.
+      $stdin.noecho(&:gets).to_s.chomp.tap { puts }
     end
 
     user = User.new(email_address: email, password: password)
