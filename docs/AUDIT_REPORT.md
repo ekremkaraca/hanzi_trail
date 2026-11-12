@@ -892,6 +892,24 @@ parallel runs green (438 runs, 1299 assertions, 0 failures); Rubocop clean.
 
 ---
 
+### Finding 41 — flashcard show page queried last_reviewed_at twice
+
+**Category:** Performance
+
+`Flashcards::Show::PageComponent#last_reviewed_text` called
+`flashcard.last_reviewed_at` twice — once for the blank check and once for the
+`time_ago_in_words` argument. Each call is a separate `SELECT MAX(reviewed_at)`
+against `review_attempts`, so rendering one show page issued the same aggregate
+query two times.
+
+**Fix applied:** memoize the timestamp in a local (`reviewed_at =
+flashcard.last_reviewed_at`) and reuse it for both the guard and the label.
+Behavior-preserving; covered by the existing show-page tests. Rubocop clean.
+
+**Commit:** (this commit)
+
+---
+
 ## Status Summary
 
 | # | Finding | Status | Commit |
@@ -936,6 +954,7 @@ parallel runs green (438 runs, 1299 assertions, 0 failures); Rubocop clean.
 | 38 | source fetcher plaintext/size/tempfile | ✅ Resolved | (this commit) |
 | 39 | Dead sentence tables (schema drift) | ✅ Resolved | (this commit) |
 | 40 | Two flaky tests (clock race + non-idempotent load_tasks) | ✅ Resolved | (this commit) |
+| 41 | Show page queried last_reviewed_at twice | ✅ Resolved | (this commit) |
 
 All findings from this audit pass have been resolved. Current state:
 - Tests: 438 runs, 1299 assertions, 0 failures, 0 errors, 0 skips
