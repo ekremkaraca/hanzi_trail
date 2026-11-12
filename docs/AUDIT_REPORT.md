@@ -841,6 +841,30 @@ the block raises. Full suite green (438 runs, 1299 assertions); Rubocop clean.
 
 ---
 
+### Finding 39 — abandoned sentence tables left schema drift
+
+**Category:** Schema hygiene / dead code
+
+Four tables — `sentences`, `sentence_tokens`, `sentence_word_translations`,
+`user_sentence_states` — lived in `db/schema.rb`, but no migration ever created
+them and no model, controller, view, route, job, fixture, or seed referenced
+them. They were an abandoned feature: `db:migrate` on a fresh database diverged
+from `schema:load`, and the dead weight (incl. a `grammar_table_html` text
+column) invited confusion.
+
+**Fix applied:** a reversible `drop_table …, if_exists: true` migration drops
+all four, children before parents (`if_exists` so a fresh `db:migrate` is a
+no-op; the column/index block makes `db:rollback` recreate them). Verified
+migrate → rollback → re-migrate. Dev data was backed up first via
+`pg_dump --data-only` (gitignored `tmp/`). A leftover sweep found only unrelated
+`to_sentence` calls and one gitignored source TSV (`tmp/cmn_sentences_detailed.tsv`,
+left in place). `db/schema.rb` shrank by 77 lines; full suite green
+(438 runs, 1299 assertions); Rubocop clean.
+
+**Commit:** (this commit)
+
+---
+
 ## Status Summary
 
 | # | Finding | Status | Commit |
@@ -883,6 +907,7 @@ the block raises. Full suite green (438 runs, 1299 assertions); Rubocop clean.
 | 36 | pinyin dictionary non-scalar codepoints | ✅ Resolved | (this commit) |
 | 37 | audio public URL key not encoded | ✅ Resolved | (this commit) |
 | 38 | source fetcher plaintext/size/tempfile | ✅ Resolved | (this commit) |
+| 39 | Dead sentence tables (schema drift) | ✅ Resolved | (this commit) |
 
 All findings from this audit pass have been resolved. Current state:
 - Tests: 438 runs, 1299 assertions, 0 failures, 0 errors, 0 skips
