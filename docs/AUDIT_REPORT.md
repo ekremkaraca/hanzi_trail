@@ -591,6 +591,30 @@ skip path verified end-to-end against the test database.
 
 ---
 
+### Finding 27 — Curator-supplied hanzi interpolated raw into SSML
+
+**Category:** Security — XML/SSML injection (curator-only, defense in depth)
+
+`Audio::SsmlBuilder#call` interpolated `flashcard.character` straight into
+the SSML document. The model validates the character only for presence and
+uniqueness, and the syllable guard compares counts — a non-Han character
+with blank pinyin yields 0==0 and passes, so markup-bearing text could
+reach the Azure TTS request body. Only curators can write cards, so this is
+defense in depth rather than an open attack surface.
+
+**Fix applied:** Escape the character with `CGI.escapeHTML` before
+interpolation (hanzi pass through untouched; any markup becomes inert text)
+and reject a card with zero hanzi, which also closes the 0==0 bypass at the
+SSML trust boundary. A model-level Han format validation is the companion
+fix but lives in a file currently held by in-flight work. Added tests: an
+injection attempt is escaped and the document stays well-formed with no
+`<break>` element, and a zero-hanzi character raises. Full suite green
+(423 runs, 1263 assertions, 0 failures); Rubocop clean.
+
+**Commit:** (this commit)
+
+---
+
 ## Status Summary
 
 | # | Finding | Status | Commit |
@@ -621,9 +645,10 @@ skip path verified end-to-end against the test database.
 | 24 | Pre-rendered audio blocked by CSP (no media-src) | ✅ Resolved | (this commit) |
 | 25 | HSK migration deleted review history before validating replacement | ✅ Resolved | (this commit) |
 | 26 | Solid bootstrap dropped data / skipped tables on a partial schema | ✅ Resolved | (this commit) |
+| 27 | Curator hanzi interpolated raw into SSML (injection) | ✅ Resolved | (this commit) |
 
 All findings from this audit pass have been resolved. Current state:
-- Tests: 421 runs, 1258 assertions, 0 failures, 0 errors, 0 skips
+- Tests: 423 runs, 1263 assertions, 0 failures, 0 errors, 0 skips
 - Brakeman: 0 security warnings
 - Bundler-audit: no vulnerabilities (Rails 8.1.4.1)
 - Rubocop: 2 autocorrectable layout offenses, both in uncommitted WIP files
