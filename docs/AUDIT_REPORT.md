@@ -641,6 +641,27 @@ a truly orphaned entry is pruned. Full suite green (424 runs, 1267 assertions,
 
 ---
 
+### Finding 29 — Scheduler INTERVAL_FLOOR was unreachable dead code
+
+**Category:** Code quality — dead code / misleading comment
+
+`Review::Scheduler` clamped every interval with
+`[ [ raw, INTERVAL_CAP ].min, INTERVAL_FLOOR ].max` (INTERVAL_FLOOR = 10
+minutes). The floor could never fire: the smallest interval the curve produces
+is Hard at streak 0 / minimum ease (3d × 1.3^0 ÷ 2.5 = 1.2 days), and Again
+returns 1 minute before the clamp. The comment claimed the floor kept
+hard/again out of the same minute, which misdescribed the code.
+
+**Fix applied:** Remove INTERVAL_FLOOR and the `.max` clamp (behavior-preserving
+— the floor was unreachable), and correct the comments to state the real
+minimum. All 11 existing scheduler tests pass unchanged (35 assertions),
+proving no interval moved; full suite green (424 runs, 1267 assertions).
+Rubocop clean.
+
+**Commit:** (this commit)
+
+---
+
 ## Status Summary
 
 | # | Finding | Status | Commit |
@@ -673,6 +694,7 @@ a truly orphaned entry is pruned. Full suite green (424 runs, 1267 assertions,
 | 26 | Solid bootstrap dropped data / skipped tables on a partial schema | ✅ Resolved | (this commit) |
 | 27 | Curator hanzi interpolated raw into SSML (injection) | ✅ Resolved | (this commit) |
 | 28 | CharacterLinker prune check-then-destroy race | ✅ Resolved | (this commit) |
+| 29 | Scheduler INTERVAL_FLOOR unreachable dead code | ✅ Resolved | (this commit) |
 
 All findings from this audit pass have been resolved. Current state:
 - Tests: 424 runs, 1267 assertions, 0 failures, 0 errors, 0 skips

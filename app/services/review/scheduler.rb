@@ -9,10 +9,11 @@ module Review
     EASE_MIN = 1.3
     EASE_MAX = 2.5
     EASE_DELTA = { "again" => -0.2, "hard" => -0.1, "good" => 0.0, "easy" => +0.1 }.freeze
-    # Cap so mature cards stay reachable; floor so hard/again can never
-    # schedule inside the same minute at minimum ease.
+    # Cap so mature cards stay reachable. There is no floor: the smallest
+    # interval the curve can produce is Hard at streak 0 / minimum ease
+    # (3d * 1.3^0 / 2.5 = 1.2d), and Again returns 1 minute before the clamp,
+    # so a minutes-level floor could never fire.
     INTERVAL_CAP = 180.days
-    INTERVAL_FLOOR = 10.minutes
 
     attr_reader :flashcard, :rating
 
@@ -68,12 +69,11 @@ module Review
     end
 
     def next_interval(new_ease)
-      # Relearn bypasses the floor: it must stay 1 minute, the clamp is
-      # only there to keep hard/above-minimum-ease values sane.
+      # Relearn is always the same minute, independent of the interval curve.
       return 1.minute if rating == "again"
 
       raw = GOOD_BASE * (new_ease**flashcard.success_streak) * RATING_FACTOR.fetch(rating)
-      [ [ raw, INTERVAL_CAP ].min, INTERVAL_FLOOR ].max
+      [ raw, INTERVAL_CAP ].min
     end
 
     # good divides by nothing (factor 1), hard shrinks, easy rewards.
