@@ -150,7 +150,7 @@ class HskImporter
 
   # Progress to stdout so a detached prod run can be polled from the log.
   def say_progress(processed, imported, total)
-    Rails.logger.debug format("  %<basename>s: %<processed>d/%<imported>d entries processed, %<total>d imported",
+    Rails.logger.debug format("  %<basename>s: %<processed>d/%<total>d entries processed, %<imported>d imported",
                               basename: File.basename(path),
                               processed: processed,
                               total: total,

@@ -320,4 +320,23 @@ class HskImporterTest < ActiveSupport::TestCase
 
     assert_equal "手", existing.reload.radical
   end
+
+  test "progress log reports processed/total and the imported count" do
+    importer = HskImporter.new(
+      path: Rails.root.join("test/fixtures/files/hsk_v3_sample.json"),
+      hsk_level: "new-1"
+    )
+    log = StringIO.new
+    logger = ActiveSupport::Logger.new(log)
+    logger.level = Logger::DEBUG
+    original_logger = Rails.logger
+    begin
+      Rails.logger = logger
+      importer.send(:say_progress, 2, 1, 3)
+    ensure
+      Rails.logger = original_logger
+    end
+
+    assert_match(%r{2/3 entries processed, 1 imported}, log.string)
+  end
 end
