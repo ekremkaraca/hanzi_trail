@@ -47,7 +47,7 @@ class ReviewsController < ApplicationController
     return redirect_to review_path, alert: "Invalid review rating." unless Flashcard::REVIEW_RATINGS.include?(rating)
 
     # Find through the queue scope so filtered review URLs cannot rate outside cards.
-    flashcard = Review::Queue.new(filters: filter_params, session: session)
+    flashcard = Review::Queue.new(filters: filter_params)
                              .scope
                              .find(QueryParam.scalar(params.expect(:flashcard_id)))
 
@@ -101,10 +101,7 @@ class ReviewsController < ApplicationController
   # the exact same page state after a rating.
   def load_review_state
     # Queue owns filter-aware card selection; the controller only exposes view data.
-    @review_queue = Review::Queue.new(
-      filters: filter_params,
-      session: session
-    )
+    @review_queue = Review::Queue.new(filters: filter_params)
 
     @flashcard = @review_queue.next_card
     # One join+entry read for the current card; the answer tabs' visibility
