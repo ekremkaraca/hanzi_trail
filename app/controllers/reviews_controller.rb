@@ -37,29 +37,7 @@ class ReviewsController < ApplicationController
   REVIEW_SESSION_LIMIT = 20
 
   def show
-    # Queue owns filter-aware card selection; the controller only exposes view data.
-    @review_queue = Review::Queue.new(
-      filters: filter_params,
-      session: session
-    )
-
-    @flashcard = @review_queue.next_card
-    # One join+entry read for the current card; the answer tabs' visibility
-    # check and component list then render from memory instead of issuing
-    # two EXISTS queries plus a two-query association load per page view.
-    @flashcard&.preload_character_links!
-    @remaining_due_count = @review_queue.remaining_count
-    @empty_state_title = empty_state_title
-    @reviewed_count = reviewed_count
-    @review_filter_params = filter_params
-    @total_review_count = @reviewed_count + @remaining_due_count
-    @reviewed_today_count = ReviewAttempt.today.count
-
-    # Preserve the active review URL for "back to review" links on card pages.
-    # Built from filter_params only, so stray query keys can never leak into
-    # the stored URL that ApplicationHelper#link_to_active_review_if_present
-    # later renders.
-    session[:review_return_to] = @flashcard.present? ? review_path(filter_params) : nil
+    load_review_state
   end
 
   def update
@@ -82,7 +60,12 @@ class ReviewsController < ApplicationController
     # Count only successful reviews in the current filter-specific session.
     increment_reviewed_count
 
-    redirect_to review_path(filter_params), notice: "Review saved."
+    # Turbo gets an in-place swap of the review page (next card, updated
+    # counters, no flash, no full reload); plain HTML keeps the redirect.
+    respond_to do |format|
+      format.turbo_stream { load_review_state }
+      format.html { redirect_to review_path(filter_params), notice: "Review saved." }
+    end
   rescue Flashcard::CardNotDueError
     redirect_to review_path(filter_params),
                 alert: "This card is not due for review."
@@ -113,6 +96,34 @@ class ReviewsController < ApplicationController
   end
 
   private
+
+  # Shared by show and the turbo_stream branch of update so both render
+  # the exact same page state after a rating.
+  def load_review_state
+    # Queue owns filter-aware card selection; the controller only exposes view data.
+    @review_queue = Review::Queue.new(
+      filters: filter_params,
+      session: session
+    )
+
+    @flashcard = @review_queue.next_card
+    # One join+entry read for the current card; the answer tabs' visibility
+    # check and component list then render from memory instead of issuing
+    # two EXISTS queries plus a two-query association load per page view.
+    @flashcard&.preload_character_links!
+    @remaining_due_count = @review_queue.remaining_count
+    @empty_state_title = empty_state_title
+    @reviewed_count = reviewed_count
+    @review_filter_params = filter_params
+    @total_review_count = @reviewed_count + @remaining_due_count
+    @reviewed_today_count = ReviewAttempt.today.count
+
+    # Preserve the active review URL for "back to review" links on card pages.
+    # Built from filter_params only, so stray query keys can never leak into
+    # the stored URL that ApplicationHelper#link_to_active_review_if_present
+    # later renders.
+    session[:review_return_to] = @flashcard.present? ? review_path(filter_params) : nil
+  end
 
   class << self
     # Counters are day-scoped: each entry stores {"c" => count, "d" =>
