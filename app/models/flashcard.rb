@@ -217,6 +217,9 @@ class Flashcard < ApplicationRecord
   def sync_story_status
     return if story_status.present? && !will_save_change_to_story?
     return if will_save_change_to_story_status?
+    # A draft stays a draft when only its story text is edited; promotion to
+    # curated is an explicit curation step, never a side effect of saving.
+    return if story_status == "draft" && story.present?
 
     self.story_status = story.present? ? "curated" : "missing"
   end
