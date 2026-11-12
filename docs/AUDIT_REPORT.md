@@ -478,6 +478,30 @@ Full suite green (323 runs, 0 failures).
 
 ---
 
+### Finding 23 — Rails 8.1.4 carried 21 published advisories; CI security gate red
+
+**Category:** Security — vulnerable dependency
+
+`bin/bundler-audit` reported 21 advisories against the Rails 8.1.4 gem
+family, all fixed in 8.1.4.1: a Critical Active Storage arbitrary
+file-write/read in image analysis, High-severity actionpack `RemoteIp`
+spoofing and strong-parameters bypass, an activesupport
+`safe_constantize` DoS, and several actionview XSS-helper issues. Active
+Storage is unused in this app (audio lives in R2 via aws-sdk-s3), so the
+Active Storage advisories were unreachable — but the actionpack and
+activesupport ones were not. CI runs `bin/bundler-audit` as a gate, so
+the pipeline was failing on every push.
+
+**Fix applied:** `bundle update rails` moved the whole Rails family to
+8.1.4.1 (the Gemfile's `~> 8.1.3` constraint already permitted it;
+nokogiri 1.19.7 and irb 1.19.0 came along). `bin/bundler-audit` now
+reports no vulnerabilities. Full suite green (408 runs, 1217 assertions,
+0 failures).
+
+**Commit:** (this commit)
+
+---
+
 ## Status Summary
 
 | # | Finding | Status | Commit |
@@ -504,8 +528,10 @@ Full suite green (323 runs, 0 failures).
 | 20 | `/flashcards` scrolled horizontally on phones | ✅ Resolved | (this commit) |
 | 21 | Voice-unavailable hint was unstyled, centred prose | ✅ Resolved | (this commit) |
 | 22 | Show-pinyin preference was unreachable on phones | ✅ Resolved | (this commit) |
+| 23 | Rails 8.1.4 advisories (CI bundler-audit gate red) | ✅ Resolved | (this commit) |
 
 All findings from this audit pass have been resolved. Current state:
-- Tests: 259 runs, 742 assertions, 0 failures, 0 errors, 0 skips
-- Rubocop: 161 files inspected, 0 offenses
+- Tests: 408 runs, 1217 assertions, 0 failures, 0 errors, 0 skips
 - Brakeman: 0 security warnings
+- Bundler-audit: no vulnerabilities (Rails 8.1.4.1)
+- Rubocop: 2 autocorrectable layout offenses, both in uncommitted WIP files
