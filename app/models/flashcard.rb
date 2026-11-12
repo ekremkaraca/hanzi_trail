@@ -5,7 +5,6 @@ class Flashcard < ApplicationRecord
   REVIEW_RATINGS = %w[again easy good hard].freeze
   SOURCES = %w[curated hsk].freeze
   STORY_STATUSES = %w[missing draft curated].freeze
-  PSEUDO_STORY_STATUSES = %w[short].freeze
   SHORT_STORY_LENGTH = 80
 
   has_many :review_attempts, dependent: :destroy
