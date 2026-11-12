@@ -986,6 +986,27 @@ in BACKLOG. Full suite 442 runs, 1309 assertions, 0 failures; Rubocop clean.
 
 ---
 
+### Finding 46 — character uniqueness race returned a 500
+
+**Category:** Robustness
+
+`Flashcard` validates `character` uniqueness with a check-then-insert. Two
+concurrent creates of the same character can both pass the validation, and
+the database unique index then raises `ActiveRecord::RecordNotUnique`, which
+was unhandled — a 500 instead of a form error. Curator-only and unlikely, but
+a clean failure is cheap.
+
+**Fix applied:** rescue `ActiveRecord::RecordNotUnique` in
+`FlashcardsController#create`, add a `:taken` error on `character`, and
+re-render the form with `422 unprocessable_content`. Added a controller test
+that rigs `save` to raise the race and asserts the form re-renders with the
+"already been taken" error and no row is created. Full suite 442 runs,
+1309 assertions, 0 failures; Rubocop clean.
+
+**Commit:** (this commit)
+
+---
+
 ## Status Summary
 
 | # | Finding | Status | Commit |
@@ -1035,9 +1056,10 @@ in BACKLOG. Full suite 442 runs, 1309 assertions, 0 failures; Rubocop clean.
 | 43 | Empty-state title ignored the HSK level filter | ✅ Resolved | (this commit) |
 | 44 | Dead PSEUDO_STORY_STATUSES constant | ✅ Resolved | (this commit) |
 | 45 | Draft story edit silently promoted to curated | ✅ Resolved | (this commit) |
+| 46 | Character uniqueness race returned a 500 | ✅ Resolved | (this commit) |
 
 All findings from this audit pass have been resolved. Current state:
-- Tests: 438 runs, 1299 assertions, 0 failures, 0 errors, 0 skips
+- Tests: 442 runs, 1309 assertions, 0 failures, 0 errors, 0 skips
 - Brakeman: 0 security warnings
 - Bundler-audit: no vulnerabilities (Rails 8.1.4.1)
-- Rubocop: 2 autocorrectable layout offenses, both in uncommitted WIP files
+- Rubocop: clean (211 files, no offenses)

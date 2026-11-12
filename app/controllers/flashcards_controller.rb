@@ -59,6 +59,12 @@ class FlashcardsController < ApplicationController
     else
       render :new, status: :unprocessable_content
     end
+  rescue ActiveRecord::RecordNotUnique
+    # Two curators creating the same character can both pass the uniqueness
+    # validation; the loser's INSERT hits the unique index. Surface it as a
+    # form error instead of a 500.
+    @flashcard.errors.add(:character, :taken)
+    render :new, status: :unprocessable_content
   end
 
   def update
