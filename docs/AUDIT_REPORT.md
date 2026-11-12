@@ -784,6 +784,26 @@ Full suite green (433 runs, 1287 assertions); Rubocop clean.
 
 ---
 
+### Finding 36 — pinyin dictionary crashed on non-scalar codepoints
+
+**Category:** Robustness
+
+`PinyinDictionary#character_for` matched `U+` + 4–6 hex digits (up to
+U+FFFFFF) and called `.chr(Encoding::UTF_8)` directly. UTF-8 only encodes
+scalar values up to U+10FFFF and never the surrogate block (U+D800–U+DFFF), so
+a single malformed dictionary line raised RangeError and aborted the whole
+parse.
+
+**Fix applied:** skip codepoints above U+10FFFF or in the surrogate range
+before calling `.chr`. Added a test loading a dictionary with a surrogate, an
+out-of-range, and a six-digit out-of-range codepoint alongside a valid one —
+it loads cleanly and keeps the valid reading. Full suite green (434 runs,
+1288 assertions); Rubocop clean.
+
+**Commit:** (this commit)
+
+---
+
 ## Status Summary
 
 | # | Finding | Status | Commit |
@@ -823,9 +843,10 @@ Full suite green (433 runs, 1287 assertions); Rubocop clean.
 | 33 | audio.rake scope + SAMPLE pollution | ✅ Resolved | (this commit) |
 | 34 | HSK progress log labels crossed | ✅ Resolved | (this commit) |
 | 35 | SSML builder nil-syllable crash | ✅ Resolved | (this commit) |
+| 36 | pinyin dictionary non-scalar codepoints | ✅ Resolved | (this commit) |
 
 All findings from this audit pass have been resolved. Current state:
-- Tests: 433 runs, 1287 assertions, 0 failures, 0 errors, 0 skips
+- Tests: 434 runs, 1288 assertions, 0 failures, 0 errors, 0 skips
 - Brakeman: 0 security warnings
 - Bundler-audit: no vulnerabilities (Rails 8.1.4.1)
 - Rubocop: 2 autocorrectable layout offenses, both in uncommitted WIP files
