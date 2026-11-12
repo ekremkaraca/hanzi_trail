@@ -949,6 +949,22 @@ test for the empty HSK-level queue. Full suite 442 runs, 1309 assertions,
 
 ---
 
+### Finding 44 — dead PSEUDO_STORY_STATUSES constant
+
+**Category:** Dead code
+
+`Flashcard::PSEUDO_STORY_STATUSES` (`%w[short]`) was defined but never
+referenced — a grep across app/, lib/ and test/ found only the definition.
+The `with_story_filter` scope hardcodes `"short"` directly, so the constant
+was orphaned.
+
+**Fix applied:** removed the constant. No behavior change; model tests pass
+unchanged. Rubocop clean.
+
+**Commit:** (this commit)
+
+---
+
 ## Status Summary
 
 | # | Finding | Status | Commit |
@@ -996,6 +1012,7 @@ test for the empty HSK-level queue. Full suite 442 runs, 1309 assertions,
 | 41 | Show page queried last_reviewed_at twice | ✅ Resolved | (this commit) |
 | 42 | Review::Queue carried an unused session | ✅ Resolved | (this commit) |
 | 43 | Empty-state title ignored the HSK level filter | ✅ Resolved | (this commit) |
+| 44 | Dead PSEUDO_STORY_STATUSES constant | ✅ Resolved | (this commit) |
 
 All findings from this audit pass have been resolved. Current state:
 - Tests: 438 runs, 1299 assertions, 0 failures, 0 errors, 0 skips
