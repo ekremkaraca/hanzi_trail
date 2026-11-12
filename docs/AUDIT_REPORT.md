@@ -965,6 +965,27 @@ unchanged. Rubocop clean.
 
 ---
 
+### Finding 45 — editing a draft card's story silently promoted it to curated
+
+**Category:** Correctness / curation
+
+`sync_story_status` returned early only when `story_status` was present and
+the story was NOT changing, or when `story_status` itself was changing. A
+**draft** card whose story *text* was edited fell through both guards and was
+overwritten to `"curated"` — a silent, unintended promotion of unfinished
+curation work.
+
+**Fix applied:** added a guard so a draft stays a draft while it has a story
+(`return if story_status == "draft" && story.present?`); clearing the story
+still marks it `missing`. The non-draft flow is unchanged. Added two model
+tests (story edit keeps draft; cleared story → missing). Making `draft`
+reachable through the curation UI remains a separate product decision tracked
+in BACKLOG. Full suite 442 runs, 1309 assertions, 0 failures; Rubocop clean.
+
+**Commit:** (this commit)
+
+---
+
 ## Status Summary
 
 | # | Finding | Status | Commit |
@@ -1013,6 +1034,7 @@ unchanged. Rubocop clean.
 | 42 | Review::Queue carried an unused session | ✅ Resolved | (this commit) |
 | 43 | Empty-state title ignored the HSK level filter | ✅ Resolved | (this commit) |
 | 44 | Dead PSEUDO_STORY_STATUSES constant | ✅ Resolved | (this commit) |
+| 45 | Draft story edit silently promoted to curated | ✅ Resolved | (this commit) |
 
 All findings from this audit pass have been resolved. Current state:
 - Tests: 438 runs, 1299 assertions, 0 failures, 0 errors, 0 skips
