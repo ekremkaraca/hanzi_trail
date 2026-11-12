@@ -704,6 +704,25 @@ MAX_ATTEMPTS connection failures give up with SynthesisError). Full suite green
 
 ---
 
+### Finding 32 — users:create stripped intentional spaces from the interactive password
+
+**Category:** Correctness — silent input alteration
+
+`bin/rails users:create` read the interactive password with
+`$stdin.noecho(&:gets).to_s.strip`. `strip` removes leading/trailing
+whitespace, so an operator whose password intentionally begins or ends with a
+space got an account whose password silently differed from what they typed
+(the ENV USERS_PASSWORD path was never stripped — an inconsistency).
+
+**Fix applied:** Use `.chomp` (drop only the Enter newline) instead of `.strip`.
+Added a rake-invocation test with a fake stdin proving a trailing space
+survives (authenticate succeeds with the space, fails without it). Full suite
+green (429 runs, 1278 assertions); Rubocop clean.
+
+**Commit:** (this commit)
+
+---
+
 ## Status Summary
 
 | # | Finding | Status | Commit |
@@ -739,9 +758,10 @@ MAX_ATTEMPTS connection failures give up with SynthesisError). Full suite green
 | 29 | Scheduler INTERVAL_FLOOR unreachable dead code | ✅ Resolved | (this commit) |
 | 30 | FlashcardCharacter missing uniqueness validations | ✅ Resolved | (this commit) |
 | 31 | Azure TTS ConnectionFailed not retried | ✅ Resolved | (this commit) |
+| 32 | users:create stripped password spaces | ✅ Resolved | (this commit) |
 
 All findings from this audit pass have been resolved. Current state:
-- Tests: 428 runs, 1275 assertions, 0 failures, 0 errors, 0 skips
+- Tests: 429 runs, 1278 assertions, 0 failures, 0 errors, 0 skips
 - Brakeman: 0 security warnings
 - Bundler-audit: no vulnerabilities (Rails 8.1.4.1)
 - Rubocop: 2 autocorrectable layout offenses, both in uncommitted WIP files
