@@ -851,3 +851,36 @@ in SolidSchemaBootstrap so it is testable with a plain connection double
 against the real dumps; the rake task stays a thin wrapper.
 
 Commits: this one.
+
+## 39. Single-learner MVP: global SRS state and anonymous writes accepted
+
+Decision: keep review state global and anonymous practice enabled
+(Option 0). The app is a personal tool - the owner is the only learner,
+testing on hanzitrail.fly.dev - so one shared deck state is correct, not a
+bug. Building per-user infrastructure before there are multiple users
+would be premature.
+
+Two concerns are deliberately kept apart: who may write (access control)
+and whose progress it is (data model). REQUIRE_AUTH_FOR_REVIEWS gates only
+the former; it does not make state per-user. Because the SRS fields
+(ease, next_review_at, review_count, success_streak, difficulty) live on
+the shared flashcards row, any write - anonymous or signed-in - moves the
+one shared schedule.
+
+Residual risk while the URL is public: any visitor can mutate the deck
+(no attribution, no undo). The cheap mitigation is flipping
+REQUIRE_AUTH_FOR_REVIEWS=1 (already built); it is optional while only the
+owner reviews, and is the first lever to pull before inviting others.
+
+Expansion path (deferred, see BACKLOG): when a second real learner needs
+independent progress, per-user SRS is a data-model change, not a flag.
+The scheduling state must move off flashcards into a per-user join table
+(user_card_states), review_attempts gains user_id, and Scheduler, Queue,
+StreakCalculator, Stats and the new-card budget all become user-scoped.
+Adding user_id to review_attempts alone attributes the log but does not
+stop scheduling interference. Plan it as an expand/contract migration
+(backfill from the current global state, dual-read, cut over, drop the
+SRS columns from flashcards), preserving the existing locking and
+time-zone discipline. Trigger: a second learner, or a public launch.
+
+Commits: this one.
