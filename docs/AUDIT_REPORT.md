@@ -910,6 +910,25 @@ Behavior-preserving; covered by the existing show-page tests. Rubocop clean.
 
 ---
 
+### Finding 42 — Review::Queue carried an unused session
+
+**Category:** Dead code
+
+`Review::Queue` accepted a `session:` keyword and stored it
+(`attr_reader :session`), but nothing ever read it — `next_card`,
+`remaining_count`, `scope`, `due_page` and `new_cap` all work from `filters`
+alone. Both controller call sites passed `session: session` and 14 queue-test
+sites passed `session: {}`, propagating a dependency that did nothing.
+
+**Fix applied:** dropped the `session:` keyword and the reader; both callers
+now use `Review::Queue.new(filters: filter_params)`; removed `session: {}`
+from the queue tests. No behavior change; queue tests pass unchanged.
+Rubocop clean.
+
+**Commit:** (this commit)
+
+---
+
 ## Status Summary
 
 | # | Finding | Status | Commit |
@@ -955,6 +974,7 @@ Behavior-preserving; covered by the existing show-page tests. Rubocop clean.
 | 39 | Dead sentence tables (schema drift) | ✅ Resolved | (this commit) |
 | 40 | Two flaky tests (clock race + non-idempotent load_tasks) | ✅ Resolved | (this commit) |
 | 41 | Show page queried last_reviewed_at twice | ✅ Resolved | (this commit) |
+| 42 | Review::Queue carried an unused session | ✅ Resolved | (this commit) |
 
 All findings from this audit pass have been resolved. Current state:
 - Tests: 438 runs, 1299 assertions, 0 failures, 0 errors, 0 skips
