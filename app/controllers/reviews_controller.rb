@@ -140,7 +140,7 @@ class ReviewsController < ApplicationController
     { rating: params.dig(:review, :rating) }
   end
 
-  # Single source of truth for the three filter keys used in redirects and
+  # Single source of truth for the filter keys used in redirects and
   # session keys. Blank values are dropped so e.g. ?source= and an absent
   # source produce the same review_path URL.
   def filter_params
@@ -148,21 +148,20 @@ class ReviewsController < ApplicationController
   end
 
   def empty_state_title
-    source = QueryParam.scalar(params[:source])
-    story_status = QueryParam.scalar(params[:story_status])
-    category = QueryParam.scalar(params[:category])
+    filters = filter_params
 
-    return "No HSK cards are due right now." if source == "hsk"
-    return "No curated cards are due right now." if source == "curated"
-    return "No missing-story cards are due right now." if story_status == "missing"
-    return "No #{category.to_s.humanize.downcase} cards are due right now." if category.present?
+    return "No #{Flashcard.hsk_level_label(filters[:hsk_level])} cards are due right now." if filters[:hsk_level].present?
+    return "No HSK cards are due right now." if filters[:source] == "hsk"
+    return "No curated cards are due right now." if filters[:source] == "curated"
+    return "No missing-story cards are due right now." if filters[:story_status] == "missing"
+    return "No #{filters[:category].to_s.humanize.downcase} cards are due right now." if filters[:category].present?
 
     "No cards due right now."
   end
 
   def review_session_key
     # Use the shared filter module so the session key is built from the
-    # same three keys the helper and redirect use. Each part is URI-escaped
+    # same filter keys the helper and redirect use. Each part is URI-escaped
     # before joining: a filter value can itself contain "&" or "="
     # (?category=a%26source%3Db), which would otherwise produce the same key
     # as a genuinely different filter set ({source: "b", category: "a"}) and
