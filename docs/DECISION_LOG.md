@@ -832,3 +832,22 @@ preflight is testable with real files (the repo has no mocking framework);
 the task is now a thin wrapper and progress logs via Rails.logger.
 
 Commits: this one.
+
+## 38. Solid bootstrap refuses a partial schema instead of reconciling it
+
+Finding 26: db:prepare_solid guarded each schema dump with one
+representative table, but the dumps load with force: :cascade and the
+queue dump defines 11 tables. A partial state either skipped (leaving
+tables missing) or loaded over existing rows (dropping them).
+
+The guard now reads every table a dump defines - from the dump itself, so
+it cannot drift - and loads only when none are present. The deliberate
+choice is to ABORT on a partially-present schema, listing present vs
+missing, rather than auto-reconcile: force: :cascade makes any load over
+existing tables destructive, and silently completing a half-applied
+schema could mask a deeper problem (a failed deploy, a manual change).
+An operator gets a clear stop and reconciles by hand. The decision lives
+in SolidSchemaBootstrap so it is testable with a plain connection double
+against the real dumps; the rake task stays a thin wrapper.
+
+Commits: this one.
