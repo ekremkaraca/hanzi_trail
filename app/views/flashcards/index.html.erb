@@ -1,6 +1,9 @@
+<% content_for :title, "Cards" %>
 <%= render Flashcards::Index::PageComponent.new(
   flashcards: @flashcards,
   params: params,
   current_page: @current_page,
-  has_more: @has_more_flashcards
+  has_more: @has_more_flashcards,
+  total_count: @total_flashcard_count,
+  total_pages: @total_pages
 ) %>

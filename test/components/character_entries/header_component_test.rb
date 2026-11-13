@@ -47,7 +47,21 @@ module CharacterEntries
 
       render_inline(HeaderComponent.new(character_entry: character_entry))
 
-      assert_text "Meaning not added yet"
+      assert_text "No meaning added yet."
+      assert_no_text "Meaning:"
+    end
+
+    test "offers an Add meaning affordance to curators when meaning is missing" do
+      character_entry = character_entries(:one)
+      character_entry.meaning = nil
+      Current.session = users(:one).sessions.create!(expires_at: Session::SESSION_TTL.from_now)
+
+      render_inline(HeaderComponent.new(character_entry: character_entry))
+
+      assert_selector "a[href='#{Rails.application.routes.url_helpers.edit_character_entry_path(character_entry)}']", text: "Add meaning"
+    ensure
+      Current.session&.destroy!
+      Current.session = nil
     end
 
     test "shows the primary reading with the alternates for a polyphonic character" do

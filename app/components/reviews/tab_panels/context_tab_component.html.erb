@@ -15,7 +15,7 @@
       <p>
         <%# DRY: use shared ordered_characters association to keep ordering in one place %>
         <% flashcard.ordered_characters.each do |link| %>
-          <span class="mx-1"><%= link.character_entry.character %></span>
+          <span class="mx-1" lang="zh-Hans"><%= link.character_entry.character %></span>
         <% end %>
         &middot; <%= link_to "Explore characters →", flashcard_path(flashcard, anchor: "characters"), class: "text-link" %>
       </p>

@@ -2,7 +2,8 @@
 #
 # The app is fully same-origin: vendored Pure CSS, Propshaft-served JS
 # (importmap), Stimulus, Turbo. No third-party scripts, fonts,
-# or images, so the policy stays tight:
+# or images. The one cross-origin resource is pre-rendered card audio
+# from the R2 CDN (media-src below), so the policy stays tight:
 #
 # - script-src 'self': inline script tags (the importmap JSON and the
 #   `import "application"` bootstrap) are covered by the per-request
@@ -14,12 +15,19 @@
 #   to .gap-lg / .scroll-x utilities so no style exceptions are needed.
 # - img_src also allows data: for the brand icon and any inline SVG
 #   data URIs.
+# - media-src also allows the R2 CDN base: `new Audio(url)` in
+#   review_controller.js fetches pre-rendered card audio cross-origin.
 Rails.application.configure do
   config.content_security_policy do |policy|
     policy.default_src :self
     policy.base_uri    :self
     policy.font_src    :self
     policy.img_src     :self, :data
+    # Without media-src, `new Audio(url)` falls back to default-src 'self'
+    # and the browser silently refuses every cross-origin R2 playback -
+    # the pre-rendered path has no speechSynthesis fallback. Array() keeps
+    # the directive valid when R2_CDN_BASE is unset (dev/test without R2).
+    policy.media_src   :self, *Array(ENV.fetch("R2_CDN_BASE", nil))
     policy.object_src  :none
     policy.script_src  :self
     policy.style_src   :self

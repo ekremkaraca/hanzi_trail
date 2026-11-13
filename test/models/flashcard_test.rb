@@ -77,6 +77,24 @@ class FlashcardTest < ActiveSupport::TestCase
     assert flashcard.valid?
   end
 
+  test "editing a draft card's story keeps it a draft" do
+    flashcard = flashcards(:network)
+    flashcard.update!(story_status: "draft", story: "A first draft.")
+
+    flashcard.update!(story: "A revised draft.")
+
+    assert_equal "draft", flashcard.story_status
+  end
+
+  test "clearing a draft card's story marks it missing" do
+    flashcard = flashcards(:network)
+    flashcard.update!(story_status: "draft", story: "A first draft.")
+
+    flashcard.update!(story: "")
+
+    assert_equal "missing", flashcard.story_status
+  end
+
   test "rejects invalid story status" do
     flashcard = flashcards(:network)
 

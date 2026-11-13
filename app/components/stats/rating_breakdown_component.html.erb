@@ -1,6 +1,9 @@
+<%# Open by default: first-time visitors should see the breakdown, not
+   another chevron. %>
 <%= render Shared::CollapsibleBoxComponent.new(
       id: "rating-breakdown",
-      title: "Rating breakdown"
+      title: "Rating breakdown",
+      open: true
     ) do %>
   <% ratings.each do |rating| %>
     <% count = count_for(rating) %>

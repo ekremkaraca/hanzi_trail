@@ -35,23 +35,18 @@ class CharacterLinker
         linked_characters[char] = true
       end
 
-      # Prune entries that lost all links during this relink. Guard with
-      # deletable? so an entry still referenced by another card's character
-      # string is never removed. The link counts come from one grouped
-      # query instead of a reload per entry (the entries' in-memory link
-      # lists are stale after destroy_all).
+      # Prune entries that lost all links during this relink. "No remaining
+      # links" is checked and deleted in ONE statement (where.missing +
+      # delete_all), so a concurrent relink cannot slip a new link between a
+      # check and a cascading destroy — the old `entry.destroy if
+      # entry.deletable?` could cascade-delete another card's fresh link.
+      # Mirrors Flashcard#prune_orphaned_character_entries.
       next if previously_linked.empty?
 
-      link_counts = FlashcardCharacter
-                    .where(character_entry_id: previously_linked.map(&:id))
-                    .group(:character_entry_id)
-                    .count
-
-      previously_linked.each do |entry|
-        next if link_counts.fetch(entry.id, 0).positive?
-
-        entry.destroy if entry.deletable?
-      end
+      CharacterEntry
+        .where(id: previously_linked.map(&:id))
+        .where.missing(:flashcard_characters)
+        .delete_all
     end
   end
 

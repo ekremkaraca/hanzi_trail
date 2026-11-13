@@ -37,29 +37,7 @@ class ReviewsController < ApplicationController
   REVIEW_SESSION_LIMIT = 20
 
   def show
-    # Queue owns filter-aware card selection; the controller only exposes view data.
-    @review_queue = Review::Queue.new(
-      filters: filter_params,
-      session: session
-    )
-
-    @flashcard = @review_queue.next_card
-    # One join+entry read for the current card; the answer tabs' visibility
-    # check and component list then render from memory instead of issuing
-    # two EXISTS queries plus a two-query association load per page view.
-    @flashcard&.preload_character_links!
-    @remaining_due_count = @review_queue.remaining_count
-    @empty_state_title = empty_state_title
-    @reviewed_count = reviewed_count
-    @review_filter_params = filter_params
-    @total_review_count = @reviewed_count + @remaining_due_count
-    @reviewed_today_count = ReviewAttempt.today.count
-
-    # Preserve the active review URL for "back to review" links on card pages.
-    # Built from filter_params only, so stray query keys can never leak into
-    # the stored URL that ApplicationHelper#link_to_active_review_if_present
-    # later renders.
-    session[:review_return_to] = @flashcard.present? ? review_path(filter_params) : nil
+    load_review_state
   end
 
   def update
@@ -69,7 +47,7 @@ class ReviewsController < ApplicationController
     return redirect_to review_path, alert: "Invalid review rating." unless Flashcard::REVIEW_RATINGS.include?(rating)
 
     # Find through the queue scope so filtered review URLs cannot rate outside cards.
-    flashcard = Review::Queue.new(filters: filter_params, session: session)
+    flashcard = Review::Queue.new(filters: filter_params)
                              .scope
                              .find(QueryParam.scalar(params.expect(:flashcard_id)))
 
@@ -82,7 +60,12 @@ class ReviewsController < ApplicationController
     # Count only successful reviews in the current filter-specific session.
     increment_reviewed_count
 
-    redirect_to review_path(filter_params), notice: "Review saved."
+    # Turbo gets an in-place swap of the review page (next card, updated
+    # counters, no flash, no full reload); plain HTML keeps the redirect.
+    respond_to do |format|
+      format.turbo_stream { load_review_state }
+      format.html { redirect_to review_path(filter_params), notice: "Review saved." }
+    end
   rescue Flashcard::CardNotDueError
     redirect_to review_path(filter_params),
                 alert: "This card is not due for review."
@@ -114,6 +97,31 @@ class ReviewsController < ApplicationController
 
   private
 
+  # Shared by show and the turbo_stream branch of update so both render
+  # the exact same page state after a rating.
+  def load_review_state
+    # Queue owns filter-aware card selection; the controller only exposes view data.
+    @review_queue = Review::Queue.new(filters: filter_params)
+
+    @flashcard = @review_queue.next_card
+    # One join+entry read for the current card; the answer tabs' visibility
+    # check and component list then render from memory instead of issuing
+    # two EXISTS queries plus a two-query association load per page view.
+    @flashcard&.preload_character_links!
+    @remaining_due_count = @review_queue.remaining_count
+    @empty_state_title = empty_state_title
+    @reviewed_count = reviewed_count
+    @review_filter_params = filter_params
+    @total_review_count = @reviewed_count + @remaining_due_count
+    @reviewed_today_count = ReviewAttempt.today.count
+
+    # Preserve the active review URL for "back to review" links on card pages.
+    # Built from filter_params only, so stray query keys can never leak into
+    # the stored URL that ApplicationHelper#link_to_active_review_if_present
+    # later renders.
+    session[:review_return_to] = @flashcard.present? ? review_path(filter_params) : nil
+  end
+
   class << self
     # Counters are day-scoped: each entry stores {"c" => count, "d" =>
     # "YYYY-MM-DD"}. A counter written on an earlier local day reads as 0,
@@ -132,7 +140,7 @@ class ReviewsController < ApplicationController
     { rating: params.dig(:review, :rating) }
   end
 
-  # Single source of truth for the three filter keys used in redirects and
+  # Single source of truth for the filter keys used in redirects and
   # session keys. Blank values are dropped so e.g. ?source= and an absent
   # source produce the same review_path URL.
   def filter_params
@@ -140,21 +148,20 @@ class ReviewsController < ApplicationController
   end
 
   def empty_state_title
-    source = QueryParam.scalar(params[:source])
-    story_status = QueryParam.scalar(params[:story_status])
-    category = QueryParam.scalar(params[:category])
+    filters = filter_params
 
-    return "No HSK cards are due right now." if source == "hsk"
-    return "No curated cards are due right now." if source == "curated"
-    return "No missing-story cards are due right now." if story_status == "missing"
-    return "No #{category.to_s.humanize.downcase} cards are due right now." if category.present?
+    return "No #{Flashcard.hsk_level_label(filters[:hsk_level])} cards are due right now." if filters[:hsk_level].present?
+    return "No HSK cards are due right now." if filters[:source] == "hsk"
+    return "No curated cards are due right now." if filters[:source] == "curated"
+    return "No missing-story cards are due right now." if filters[:story_status] == "missing"
+    return "No #{filters[:category].to_s.humanize.downcase} cards are due right now." if filters[:category].present?
 
     "No cards due right now."
   end
 
   def review_session_key
     # Use the shared filter module so the session key is built from the
-    # same three keys the helper and redirect use. Each part is URI-escaped
+    # same filter keys the helper and redirect use. Each part is URI-escaped
     # before joining: a filter value can itself contain "&" or "="
     # (?category=a%26source%3Db), which would otherwise produce the same key
     # as a genuinely different filter set ({source: "b", category: "a"}) and

@@ -22,8 +22,12 @@ module CharacterEntries
       "also #{alternates.join(', ')}"
     end
 
-    def meaning_text
-      character_entry.meaning.presence || "Meaning not added yet"
+    def meaning_present?
+      character_entry.meaning.present?
+    end
+
+    def can_edit?
+      helpers.allowed_to?(:update?, character_entry)
     end
 
     def show_radical?

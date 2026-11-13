@@ -40,5 +40,30 @@ module Audio
       error = assert_raises(SsmlBuilder::MismatchError) { @builder.call(card) }
       assert_match(/网络/, error.message)
     end
+
+    test "markup in the character is escaped, not injected into the SSML" do
+      card = Flashcard.new(character: '网</prosody></voice><break time="9999ms"/>', pinyin: "wǎng")
+
+      ssml = @builder.call(card)
+
+      # The injected elements become inert text; the document stays
+      # well-formed and no real <break> element survives.
+      assert_includes ssml, "网&lt;/prosody&gt;"
+      assert_not_includes ssml, "<break"
+      REXML::Document.new(ssml)
+    end
+
+    test "a character with no hanzi is rejected, closing the empty-pinyin bypass" do
+      card = Flashcard.new(character: "<speak>evil</speak>", pinyin: "")
+
+      assert_raises(SsmlBuilder::MismatchError) { @builder.call(card) }
+    end
+
+    test "unsegmentable pinyin is a mismatch, not a NoMethodError" do
+      card = Flashcard.new(character: "网", pinyin: "wǎng!")
+
+      error = assert_raises(SsmlBuilder::MismatchError) { @builder.call(card) }
+      assert_match(/could not be segmented/, error.message)
+    end
   end
 end

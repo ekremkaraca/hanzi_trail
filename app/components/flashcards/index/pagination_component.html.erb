@@ -1,0 +1,8 @@
+<nav class="flashcards-pagination flex flex--gap mt-4" aria-label="Pagination">
+  <% if prev_url %>
+    <%= link_to "← Previous", prev_url, class: "btn btn--sm btn--ghost" %>
+  <% end %>
+  <% if next_url %>
+    <%= link_to "Next →", next_url, class: "btn btn--sm btn--ghost" %>
+  <% end %>
+</nav>
