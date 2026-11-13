@@ -54,6 +54,34 @@ class ReviewsControllerTest < ActionDispatch::IntegrationTest
     assert_operator @flashcard.next_review_at, :>, Time.current
   end
 
+  test "update swaps the review page via turbo stream without a flash" do
+    assert_difference -> { @flashcard.reload.review_count }, 1 do
+      patch review_flashcard_url(@flashcard),
+            params: { review: { rating: "good" } },
+            headers: { "Accept" => "text/vnd.turbo-stream.html" }
+    end
+
+    assert_response :success
+    assert_includes response.body, 'action="replace"'
+    assert_includes response.body, 'target="review-page"'
+    # The only due card was just rated: the swap must land on the completion state.
+    assert_includes response.body, "Review session complete."
+    assert_nil flash[:notice]
+  end
+
+  test "update turbo stream renders the next due card and updated counters" do
+    flashcards(:hsk_one).update!(next_review_at: 1.minute.ago)
+
+    patch review_flashcard_url(@flashcard),
+          params: { review: { rating: "good" } },
+          headers: { "Accept" => "text/vnd.turbo-stream.html" }
+
+    assert_response :success
+    assert_includes response.body, flashcards(:hsk_one).character
+    assert_includes response.body, "1 reviewed"
+    assert_nil flash[:notice]
+  end
+
   # REQUIRE_AUTH_FOR_REVIEWS gates the only endpoint that moves shared
   # card state; both directions are pinned so the flag can never
   # silently stop working (gate inverted) or silently break anonymous
@@ -228,6 +256,15 @@ class ReviewsControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_includes response.body, "No technical cards are due right now"
+  end
+
+  test "show displays empty state for an hsk level queue when no cards are due" do
+    Flashcard.update_all(next_review_at: 1.day.from_now)
+
+    get review_url(hsk_level: "new-3")
+
+    assert_response :success
+    assert_includes response.body, "No HSK 3 cards are due right now"
   end
 
   test "show displays review progress" do

@@ -33,7 +33,16 @@ module Audio
 
     def call(flashcard)
       hanzi_count = flashcard.character.scan(/\p{Han}/).size
+      # A drill card must contain hanzi. This also closes the 0==0 syllable
+      # bypass (non-Han character + blank pinyin) that would otherwise let
+      # markup-bearing text reach the SSML output.
+      raise MismatchError, "#{flashcard.character}: no hanzi to render" if hanzi_count.zero?
+
       syllables = PinyinNormalizer.syllables(flashcard.pinyin, target_count: hanzi_count)
+
+      # Unsegmentable pinyin (malformed, or no chart-valid split) comes back
+      # nil — surface it as a mismatch instead of a NoMethodError on .size.
+      raise MismatchError, "#{flashcard.character}: pinyin '#{flashcard.pinyin}' could not be segmented into syllables" if syllables.nil?
 
       # Erhua is the one legitimate mismatch: 儿 is written as a hanzi but
       # pronounced as the -r rhotacization of the previous syllable, so a
@@ -41,8 +50,11 @@ module Audio
       # means the pinyin does not describe this word.
       raise MismatchError, "#{flashcard.character}: #{syllables.size} syllables (#{syllables.join(' ')}) vs #{hanzi_count} hanzi from pinyin '#{flashcard.pinyin}'" if syllables.size != hanzi_count && !(flashcard.character.end_with?("儿") && syllables.size == hanzi_count - 1)
 
+      # The character is curator-supplied and only presence/uniqueness-checked
+      # at the model, so escape it for XML: hanzi pass through untouched while
+      # any markup is neutralised to inert text.
       <<~SSML
-        <speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="zh-CN"><voice name="#{@voice}"><prosody rate="#{@rate}">#{flashcard.character}</prosody></voice></speak>
+        <speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="zh-CN"><voice name="#{@voice}"><prosody rate="#{@rate}">#{CGI.escapeHTML(flashcard.character)}</prosody></voice></speak>
       SSML
     end
   end

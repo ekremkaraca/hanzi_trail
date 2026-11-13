@@ -38,7 +38,12 @@ module Audio
         connection
           .post("/cognitiveservices/v1", ssml, "Content-Type" => "application/ssml+xml")
           .body # binary MP3 string, as SilenceGuard/File.binwrite expect
-      rescue Faraday::TooManyRequestsError, Faraday::ServerError => e
+      rescue Faraday::TooManyRequestsError, Faraday::ServerError,
+             Faraday::ConnectionFailed => e
+        # ConnectionFailed is transport-level (refused/reset/DNS), raised by
+        # the adapter with no response — it subclasses Faraday::Error directly,
+        # so without listing it here it escaped both rescues and aborted the
+        # render on a transient blip instead of retrying like a timeout.
         raise synthesis_failure(attempts, e) if attempts >= MAX_ATTEMPTS
 
         sleep(BACKOFF_SECONDS**(attempts - 1))

@@ -7,11 +7,10 @@ module Review
     # whole table is far under it today).
     DUE_READ_CAP = 500
 
-    attr_reader :filters, :session
+    attr_reader :filters
 
-    def initialize(filters:, session:)
+    def initialize(filters:)
       @filters = filters
-      @session = session
     end
 
     def next_card

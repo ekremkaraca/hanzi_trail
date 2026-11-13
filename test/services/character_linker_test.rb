@@ -114,4 +114,26 @@ class CharacterLinkerTest < ActiveSupport::TestCase
     assert_not_nil CharacterEntry.find_by(character: "中")
     assert_not_nil CharacterEntry.find_by(character: "国")
   end
+
+  test "relink keeps an entry another card still links to, and that card's link" do
+    card = Flashcard.create!(
+      character: "田由",
+      pinyin: "tiányóu",
+      meaning: "field and reason"
+    )
+    other = Flashcard.create!(
+      character: "田",
+      pinyin: "tián",
+      meaning: "field"
+    )
+
+    card.update!(character: "中国")
+
+    # 由 lost its only link and is pruned; 田 still has other's link, so it
+    # must survive — and the prune must not cascade-delete other's link.
+    assert_nil CharacterEntry.find_by(character: "由")
+    assert_not_nil CharacterEntry.find_by(character: "田")
+    assert_equal 1, other.reload.flashcard_characters.count
+    assert_equal [ "田" ], other.character_entries.pluck(:character)
+  end
 end

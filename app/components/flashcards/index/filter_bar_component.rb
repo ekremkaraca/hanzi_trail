@@ -46,15 +46,10 @@ module Flashcards
         ]
       end
 
-      # "new-3" -> "HSK 3" (the 3.0 scheme is the default learners see);
-      # "old-3" -> "HSK 2.0 (3)" while legacy rows exist.
+      # Label logic lives on Flashcard so the filter options and the row
+      # badges speak with one voice ("new-3" -> "HSK 3", "old-3" -> "HSK 2.0 (3)").
       def hsk_level_label(level)
-        scheme, number = level.split("-", 2)
-        case scheme
-        when "new" then "HSK #{number}"
-        when "old" then "HSK 2.0 (#{number})"
-        else level.humanize
-        end
+        Flashcard.hsk_level_label(level)
       end
     end
   end

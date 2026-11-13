@@ -7,13 +7,13 @@ module Review
     end
 
     test "next_card returns nil when no cards are due" do
-      queue = Review::Queue.new(filters: {}, session: {})
+      queue = Review::Queue.new(filters: {})
 
       assert_nil queue.next_card
     end
 
     test "remaining_count returns zero when no cards are due" do
-      queue = Review::Queue.new(filters: {}, session: {})
+      queue = Review::Queue.new(filters: {})
 
       assert_equal 0, queue.remaining_count
     end
@@ -22,7 +22,7 @@ module Review
       due_card = flashcards(:network)
       due_card.update!(next_review_at: 1.hour.ago)
 
-      queue = Review::Queue.new(filters: {}, session: {})
+      queue = Review::Queue.new(filters: {})
 
       assert_equal due_card, queue.next_card
     end
@@ -34,7 +34,7 @@ module Review
       earlier_card.update!(next_review_at: 2.hours.ago)
       later_card.update!(next_review_at: 1.hour.ago)
 
-      queue = Review::Queue.new(filters: {}, session: {})
+      queue = Review::Queue.new(filters: {})
 
       assert_equal earlier_card, queue.next_card
     end
@@ -44,7 +44,7 @@ module Review
       flashcards(:hsk_one).update!(next_review_at: 1.hour.ago)
       flashcards(:future_review).update!(next_review_at: 1.day.from_now)
 
-      queue = Review::Queue.new(filters: {}, session: {})
+      queue = Review::Queue.new(filters: {})
 
       assert_equal 2, queue.remaining_count
     end
@@ -56,7 +56,7 @@ module Review
       hsk_card.update!(source: "hsk", next_review_at: 1.hour.ago)
       curated_card.update!(source: "curated", next_review_at: 2.hours.ago)
 
-      queue = Review::Queue.new(filters: { source: "hsk" }, session: {})
+      queue = Review::Queue.new(filters: { source: "hsk" })
 
       assert_equal hsk_card, queue.next_card
       assert_equal 1, queue.remaining_count
@@ -69,7 +69,7 @@ module Review
       technical_card.update!(category: "technical", next_review_at: 1.hour.ago)
       other_card.update!(category: "hsk", next_review_at: 2.hours.ago)
 
-      queue = Review::Queue.new(filters: { category: "technical" }, session: {})
+      queue = Review::Queue.new(filters: { category: "technical" })
 
       assert_equal technical_card, queue.next_card
       assert_equal 1, queue.remaining_count
@@ -89,7 +89,7 @@ module Review
         next_review_at: 1.hour.ago
       )
 
-      queue = Review::Queue.new(filters: { story_status: "missing" }, session: {})
+      queue = Review::Queue.new(filters: { story_status: "missing" })
 
       assert_equal missing_story_card, queue.next_card
       assert_equal 1, queue.remaining_count
@@ -111,7 +111,7 @@ module Review
         next_review_at: 2.hours.ago
       )
 
-      queue = Review::Queue.new(filters: { story_status: "short" }, session: {})
+      queue = Review::Queue.new(filters: { story_status: "short" })
 
       assert_equal short_story_card, queue.next_card
       assert_equal 1, queue.remaining_count
@@ -122,7 +122,7 @@ module Review
         flashcards(tag).update!(next_review_at: 1.hour.ago)
       end
 
-      queue = Review::Queue.new(filters: {}, session: {})
+      queue = Review::Queue.new(filters: {})
 
       reads = 0
       counter = ActiveSupport::Notifications.subscribe("sql.active_record") do |*, payload|
@@ -143,7 +143,7 @@ module Review
       new3 = Flashcard.create!(character: "软3", pinyin: "ruǎn", meaning: "soft", hsk_level: "new-3", source: "hsk", next_review_at: 1.hour.ago)
       other = flashcards(:hsk_one) # old-1
 
-      queue = Review::Queue.new(filters: { hsk_level: "new-3" }, session: {})
+      queue = Review::Queue.new(filters: { hsk_level: "new-3" })
 
       assert_equal new3.character, queue.next_card.character
       assert_not_includes queue.scope.to_a, other
@@ -155,8 +155,8 @@ module Review
                           source: "hsk", hsk_level: "new-3", next_review_at: 1.minute.ago)
       end
 
-      filtered = Review::Queue.new(filters: { hsk_level: "new-3" }, session: {})
-      unfiltered = Review::Queue.new(filters: {}, session: {})
+      filtered = Review::Queue.new(filters: { hsk_level: "new-3" })
+      unfiltered = Review::Queue.new(filters: {})
 
       # Deliberate drilling wants every due word on demand...
       assert_equal cards.size, filtered.remaining_count
@@ -169,7 +169,7 @@ module Review
       # in the issued SQL rather than simulated with a tiny cap, since the
       # fixtures can never reach 500 cards.
       flashcards(:algorithm).update!(next_review_at: 1.hour.ago)
-      queue = Review::Queue.new(filters: {}, session: {})
+      queue = Review::Queue.new(filters: {})
 
       sqls = []
       counter = ActiveSupport::Notifications.subscribe("sql.active_record") do |*, payload|

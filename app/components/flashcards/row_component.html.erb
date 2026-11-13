@@ -1,23 +1,25 @@
 <tr>
   <td class="flashcard-card-cell">
-    <%= link_to flashcard.character, flashcard_path(flashcard), class: "flashcard-character-link" %>
+    <%= link_to flashcard.character, flashcard_path(flashcard), lang: "zh-Hans", class: "flashcard-character-link" %>
     <span class="flashcard-pinyin"><%= flashcard.pinyin %></span>
   </td>
 
   <td class="flashcard-meaning-cell">
-    <%= truncate(flashcard.meaning, length: 120) %>
+    <span class="flashcard-meaning-text"><%= truncate(flashcard.meaning, length: 120) %></span>
   </td>
 
-  <td>
+  <td class="flashcard-meta-cell">
     <div class="flex flex--wrap flex--gap-sm">
       <%# DRY: tag-if-present collapses the "blank? then skip, else wrap in tag" pattern %>
       <%= render Flashcards::TagIfPresentComponent.new(flashcard.category, color: "ink") %>
 
-      <span class="badge badge--accent">
-        <%= flashcard.source.presence || "curated" %>
-      </span>
+      <% if show_source_badge? %>
+        <span class="badge badge--accent">
+          <%= source_label %>
+        </span>
+      <% end %>
 
-      <%= render Flashcards::TagIfPresentComponent.new(flashcard.hsk_level, color: "info") %>
+      <%= render Flashcards::TagIfPresentComponent.new(hsk_level_label, color: "info") %>
 
       <%= render Flashcards::StoryStatusTagComponent.new(flashcard: flashcard) %>
       <%= render Flashcards::StoryQualityTagComponent.new(flashcard: flashcard) %>
@@ -25,7 +27,12 @@
   </td>
 
   <td class="flashcard-review-cell">
-    <strong><%= flashcard.review_count %></strong>
-    <span class="text-dim">reviews</span>
+    <% if flashcard.review_count.positive? %>
+      <strong><%= flashcard.review_count %></strong>
+      <span class="text-dim">reviews</span>
+    <% else %>
+      <%# "0 reviews" on ~every row is noise; a dash says "unseen" quietly. %>
+      <span class="text-dim" title="No reviews yet" aria-label="No reviews yet">—</span>
+    <% end %>
   </td>
 </tr>

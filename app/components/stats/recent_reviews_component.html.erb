@@ -8,7 +8,7 @@
         <tbody>
           <% display_attempts.each do |attempt| %>
             <tr class="stats-list-item">
-              <td class="stats-list-character"><%= attempt.flashcard.character %></td>
+              <td class="stats-list-character" lang="zh-Hans"><%= attempt.flashcard.character %></td>
               <td><span class="badge badge--neutral cap"><%= attempt.rating %></span></td>
               <td class="text-dim text-right"><%= reviewed_ago(attempt) %></td>
             </tr>

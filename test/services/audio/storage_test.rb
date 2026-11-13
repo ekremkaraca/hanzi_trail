@@ -52,6 +52,13 @@ module Audio
       end
     end
 
+    test "public_url URL-encodes special characters in the key, keeping separators" do
+      with_storage_env do
+        assert_equal "https://cdn.test/words/a%20b%23c.mp3",
+                     AudioStorage.public_url("words/a b#c.mp3")
+      end
+    end
+
     test "missing storage config fails loudly, naming the variable" do
       AudioStorage.client = nil
       with_storage_env do

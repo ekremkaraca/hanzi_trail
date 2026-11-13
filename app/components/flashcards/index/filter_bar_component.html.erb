@@ -18,43 +18,43 @@
   <%= form_with url: flashcards_path, method: :get, local: true, class: "pure-form",
         data: { controller: "auto-submit" } do |form| %>
     <div class="flashcard-filter-grid">
-      <label class="filter-search-field">
+      <div class="filter-field filter-search-field">
         <%= form.label :query, "Search" %>
         <%= form.search_field :query,
               value: query,
               placeholder: "Search character, pinyin, meaning..." %>
-      </label>
+      </div>
 
-      <label>
+      <div class="filter-field">
         <%= form.label :source %>
         <%= form.select :source,
               [["All", ""], ["HSK", "hsk"], ["Curated", "curated"]],
               { selected: source },
               data: { action: "auto-submit#submit" } %>
-      </label>
+      </div>
 
-      <label>
+      <div class="filter-field">
         <%= form.label :hsk_level, "HSK" %>
         <%= form.select :hsk_level,
               hsk_level_options,
               { selected: hsk_level },
               data: { action: "auto-submit#submit" } %>
-      </label>
+      </div>
 
-      <label>
+      <div class="filter-field">
         <%= form.label :category %>
         <%= form.text_field :category,
               value: category,
               placeholder: "technical" %>
-      </label>
+      </div>
 
-      <label>
+      <div class="filter-field">
         <%= form.label :story_status, "Story" %>
         <%= form.select :story_status,
               [["All", ""], ["Missing", "missing"], ["Draft", "draft"], ["Curated", "curated"]],
               { selected: story_status },
               data: { action: "auto-submit#submit" } %>
-      </label>
+      </div>
 
       <div class="filter-actions">
         <%= form.submit "Filter", class: "btn btn--primary" %>

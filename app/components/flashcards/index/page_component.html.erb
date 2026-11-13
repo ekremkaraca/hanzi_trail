@@ -3,6 +3,13 @@
 
   <%= render Flashcards::Index::FilterBarComponent.new(params: params) %>
 
+  <%# Issue 14: result count + page indicator, with a pager up top so a
+      50-row page does not force a scroll to the bottom to change pages. %>
+  <div class="flashcards-results-bar">
+    <p class="flashcards-results-summary text-soft"><%= results_summary %></p>
+    <%= render Flashcards::Index::PaginationComponent.new(prev_url: prev_url, next_url: next_url) %>
+  </div>
+
   <div class="flashcards-table-card">
     <% if any_flashcards? %>
       <table class="pure-table flashcards-table">
@@ -26,18 +33,5 @@
     <% end %>
   </div>
 
-  <% if show_previous? || has_more %>
-    <nav class="flashcards-pagination flex flex--gap mt-4">
-      <% if show_previous? %>
-        <%= link_to "← Previous",
-              flashcards_path(page_params(current_page - 1)),
-              class: "btn btn--sm btn--ghost" %>
-      <% end %>
-      <% if has_more %>
-        <%= link_to "Next →",
-              flashcards_path(page_params(current_page + 1)),
-              class: "btn btn--sm btn--ghost" %>
-      <% end %>
-    </nav>
-  <% end %>
+  <%= render Flashcards::Index::PaginationComponent.new(prev_url: prev_url, next_url: next_url) %>
 </div>

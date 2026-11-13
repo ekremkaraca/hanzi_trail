@@ -5,7 +5,6 @@ class Flashcard < ApplicationRecord
   REVIEW_RATINGS = %w[again easy good hard].freeze
   SOURCES = %w[curated hsk].freeze
   STORY_STATUSES = %w[missing draft curated].freeze
-  PSEUDO_STORY_STATUSES = %w[short].freeze
   SHORT_STORY_LENGTH = 80
 
   has_many :review_attempts, dependent: :destroy
@@ -96,6 +95,18 @@ class Flashcard < ApplicationRecord
   # note on why raw pinyin sorts wrong under the default collation.
   def self.normalize_pinyin(pinyin)
     pinyin.to_s.unicode_normalize(:nfd).gsub(/\p{Mn}/, "").downcase.strip
+  end
+
+  # "new-3" -> "HSK 3" (the 3.0 scheme is the default learners see);
+  # shared by the index filter options and the row badges so both speak
+  # with one voice.
+  def self.hsk_level_label(level)
+    scheme, number = level.split("-", 2)
+    case scheme
+    when "new" then "HSK #{number}"
+    when "old" then "HSK 2.0 (#{number})"
+    else level.humanize
+    end
   end
 
   def story_missing?
@@ -206,6 +217,9 @@ class Flashcard < ApplicationRecord
   def sync_story_status
     return if story_status.present? && !will_save_change_to_story?
     return if will_save_change_to_story_status?
+    # A draft stays a draft when only its story text is edited; promotion to
+    # curated is an explicit curation step, never a side effect of saving.
+    return if story_status == "draft" && story.present?
 
     self.story_status = story.present? ? "curated" : "missing"
   end

@@ -18,15 +18,8 @@ class FlashcardsController < ApplicationController
     page = current_page
 
     # Load one row past the page so the view can offer a
-    # "Next" link without a second count query, then hand
-    # the page exactly PER_PAGE cards.
-    cards = Flashcard
-            .all
-            .by_source(QueryParam.scalar(params[:source]))
-            .by_hsk_level(QueryParam.scalar(params[:hsk_level]))
-            .by_category(QueryParam.scalar(params[:category]))
-            .with_story_filter(QueryParam.scalar(params[:story_status]))
-            .search(QueryParam.scalar(params[:query]))
+    # "Next" link, then hand the page exactly PER_PAGE cards.
+    cards = filtered_cards
             # Codepoint order of the characters is meaningless to learners;
             # toneless pinyin (see pinyin_sort_key) approximates dictionary
             # order, with character as the deterministic tiebreaker.
@@ -38,6 +31,11 @@ class FlashcardsController < ApplicationController
     @has_more_flashcards = cards.size > PER_PAGE
     @flashcards = cards.first(PER_PAGE)
     @current_page = page
+    # Issue 14: a result count and a "Page X of Y" indicator. The count
+    # reuses the same filtered relation so it always matches the rows on
+    # screen; an empty result still reads "Page 1 of 1".
+    @total_flashcard_count = filtered_cards.count
+    @total_pages = [ (@total_flashcard_count.to_f / PER_PAGE).ceil, 1 ].max
   end
 
   def show; end
@@ -61,6 +59,12 @@ class FlashcardsController < ApplicationController
     else
       render :new, status: :unprocessable_content
     end
+  rescue ActiveRecord::RecordNotUnique
+    # Two curators creating the same character can both pass the uniqueness
+    # validation; the loser's INSERT hits the unique index. Surface it as a
+    # form error instead of a 500.
+    @flashcard.errors.add(:character, :taken)
+    render :new, status: :unprocessable_content
   end
 
   def update
@@ -81,6 +85,18 @@ class FlashcardsController < ApplicationController
   end
 
   private
+
+  # The shared filter chain behind the index page and its result count,
+  # so the two can never drift apart.
+  def filtered_cards
+    Flashcard
+      .all
+      .by_source(QueryParam.scalar(params[:source]))
+      .by_hsk_level(QueryParam.scalar(params[:hsk_level]))
+      .by_category(QueryParam.scalar(params[:category]))
+      .with_story_filter(QueryParam.scalar(params[:story_status]))
+      .search(QueryParam.scalar(params[:query]))
+  end
 
   # Page numbers arrive via the query string, so they are
   # scrubbed like every other untrusted value: anything below

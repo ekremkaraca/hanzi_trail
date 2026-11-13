@@ -12,6 +12,13 @@ export default class extends Controller {
   connect() {
     this.answerVisible = false;
     this.updateToggleButton();
+    // After a Turbo Stream swap the scroll position can sit below the
+    // fresh card (the rater was at the bottom of the previous one). Bring
+    // the card back only when its top is above the viewport, so initial
+    // page loads never jump past the header.
+    if (this.element.getBoundingClientRect().top < 0) {
+      this.element.scrollIntoView({ block: "start" });
+    }
     // null = not known yet, true = a Chinese voice is available, false =
     // the browser has none. The button stays enabled until we know, so a
     // slow voice list never blocks audio on a machine that has a voice.
@@ -28,6 +35,11 @@ export default class extends Controller {
     }
     if (this.hasActionsTarget) {
       this.actionsTarget.hidden = !this.answerVisible;
+    }
+    // The revealed answer can push the rating row below the fold; scroll
+    // it into view so Space -> 1-4 never needs a manual scroll first.
+    if (this.answerVisible && this.hasActionsTarget) {
+      this.actionsTarget.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
     this.updateToggleButton();
   }

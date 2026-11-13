@@ -12,9 +12,9 @@
     aria-label="Review progress: <%= progress %>%"
   ></progress>
 
-  <%# DRY: secondary metrics (today + queue) sit below the bar as muted context. %>
+  <%# DRY: secondary metric (today) sits below the bar as muted context.
+     Queue/remaining already lives on the primary line — no duplicate. %>
   <p class="review-progress-meta">
     <span>Today: <strong><%= reviewed_today_count %></strong></span>
-    <span>Queue: <strong><%= remaining_due_count %></strong></span>
   </p>
 </div>

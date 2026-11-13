@@ -32,6 +32,21 @@ class HskImporter
     new(path: path, hsk_level: hsk_level || level).import!
   end
 
+  # Validates a dataset file and returns its parsed entries. Raises ImportError
+  # when the file is missing, is not valid JSON, or is not an array. Shared by
+  # import! and the hsk:migrate_to_v3 preflight, which must confirm every
+  # replacement file is usable before it deletes the old cards.
+  def self.validate_dataset!(path)
+    raise ImportError, "HSK file does not exist: #{path}" unless File.file?(path)
+
+    data = JSON.parse(File.read(path))
+    raise ImportError, "HSK data must be an array" unless data.is_a?(Array)
+
+    data
+  rescue JSON::ParserError => e
+    raise ImportError, "Invalid JSON: #{e.message}"
+  end
+
   # The form whose reading should be imported: an explicit preference
   # first, then the first common-sense form (a fully lowercase pinyin),
   # then the headword.
@@ -65,10 +80,7 @@ class HskImporter
   end
 
   def import!
-    raise ImportError, "HSK file does not exist: #{path}" unless File.file?(path)
-
-    data = parse_json
-    raise ImportError, "HSK data must be an array" unless data.is_a?(Array)
+    data = self.class.validate_dataset!(path)
 
     imported = 0
     processed = 0
@@ -136,15 +148,9 @@ class HskImporter
     record.update!(radical: radical) if record&.radical.blank?
   end
 
-  def parse_json
-    JSON.parse(File.read(path))
-  rescue JSON::ParserError => e
-    raise ImportError, "Invalid JSON: #{e.message}"
-  end
-
   # Progress to stdout so a detached prod run can be polled from the log.
   def say_progress(processed, imported, total)
-    Rails.logger.debug format("  %<basename>s: %<processed>d/%<imported>d entries processed, %<total>d imported",
+    Rails.logger.debug format("  %<basename>s: %<processed>d/%<total>d entries processed, %<imported>d imported",
                               basename: File.basename(path),
                               processed: processed,
                               total: total,
