@@ -30,7 +30,7 @@ module Flashcards
       end
 
       # "Page 2 of 86 · 4,273 cards" — the result count + page indicator
-      # the index used to lack (#audit 14).
+      # the index used to lack.
       def results_summary
         "Page #{current_page} of #{total_pages} · #{helpers.number_with_delimiter(total_count)} cards"
       end

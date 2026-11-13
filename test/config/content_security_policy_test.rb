@@ -1,4 +1,4 @@
-# Regression test for Finding 24: the pre-rendered audio feature shipped
+# Regression test: the pre-rendered audio feature shipped
 # behind a CSP that blocked it. `new Audio(url)` (review_controller.js)
 # is governed by media-src, which falls back to default-src 'self' when
 # unset - so every cross-origin R2 CDN URL was silently refused by the

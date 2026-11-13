@@ -17,10 +17,9 @@ class EnablePgTrgmSearchIndexes < ActiveRecord::Migration[8.1]
   # migration plus a build under load, so they land now. Storage is
   # tens of KB at this scale; the one-time build is trivial.
   #
-  # This reverses the trgm suggestion declined in decision log 24, which
-  # was scoped to the curator-path LIKE on a single column; this is the
-  # public search path over four columns. The full probe record is in
-  # DECISION_LOG 25.
+  # This reverses an earlier declined trgm suggestion, which was scoped
+  # to the curator-path LIKE on a single column; this is the public search
+  # path over four columns.
   def up
     enable_extension "pg_trgm"
 

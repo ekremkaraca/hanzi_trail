@@ -2,7 +2,7 @@ require "test_helper"
 require "tmpdir"
 require "fileutils"
 
-# Regression tests for Finding 25: the migration used to destroy the old HSK
+# Regression tests: the migration used to destroy the old HSK
 # cards (and their review history) before checking that the replacement
 # dataset files were present and usable. A missing or malformed file then
 # left the deck half-migrated with no way back. The preflight must run first.
