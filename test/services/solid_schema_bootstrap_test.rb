@@ -1,7 +1,7 @@
 require "test_helper"
 require "tmpdir"
 
-# Regression tests for Finding 26: db:prepare_solid guarded each schema dump
+# Regression tests: db:prepare_solid guarded each schema dump
 # with a single representative table, but the dumps load with force: :cascade
 # (queue defines 11 tables). A partially-present schema would either be
 # skipped (leaving tables missing) or loaded over (dropping existing rows).

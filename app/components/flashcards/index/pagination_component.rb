@@ -1,6 +1,6 @@
 module Flashcards
   module Index
-    # Prev/next pager shared by the top and bottom of the index (#audit 14).
+    # Prev/next pager shared by the top and bottom of the index.
     # Purely presentational: the page component builds the URLs so the
     # active filters are carried along. Renders nothing on a single page.
     class PaginationComponent < ViewComponent::Base
