@@ -1,7 +1,7 @@
-# fly.toml app configuration file generated for hanzitrail on 2026-05-24T19:26:24+03:00
+# fly.toml app configuration file for hanzitrail
 #
-# See https://fly.io/docs/reference/configuration/ for information about how to use this file.
-#
+# See https://fly.io/docs/reference/configuration/ for information about how
+# to use this file.
 
 app = 'hanzitrail'
 primary_region = 'ams'
@@ -10,22 +10,28 @@ console_command = '/rails/bin/rails console'
 [build]
 
 [deploy]
-  release_command = './bin/rails db:prepare db:prepare_solid'
+  release_command = './bin/rails db:prepare'
 
-# SOLID_QUEUE_IN_PUMA removed from [env]: Solid Queue now runs on its own
-# "queue" machine (see processes below), so background jobs and the
-# recurring schedules keep running while the web machine is auto-stopped
-# when idle. The in-puma plugin only activates when that env var is set,
-# so config/puma.rb needs no change.
+# The Solid Queue/Cache/Cable stack was removed: the app enqueues no jobs and
+# uses no ActionCable, and the cache now lives in process memory. Nothing
+# polls the database anymore, so the Neon compute scales to zero when idle
+# instead of being held awake 24/7 by a queue worker (which is what burned
+# the free-tier CU-hours).
+#
+# The one recurring task that remains — purging expired sign-in sessions —
+# runs on a Fly *scheduled* machine instead of an always-on worker. It is a
+# one-shot box that wakes ~daily, runs the purge, and exits, so it only wakes
+# Neon for a second or two per day. Create it once (after `fly deploy`):
+#
+#   fly machine run . ./bin/rails sessions:purge \
+#     --app hanzitrail --region ams --schedule daily --restart no --vm-memory 256
+#
+# That machine is managed outside fly.toml (fly deploy does not touch it).
 [env]
   PORT = '8080'
 
 [processes]
   app = './bin/rails server'
-  # Standalone Solid Queue supervisor (dispatcher + workers + scheduler).
-  # http_service is scoped to the app group, so the queue machine gets
-  # no health checks and never auto-stops — jobs need it always on.
-  queue = 'bin/jobs'
 
 [http_service]
   internal_port = 8080
@@ -46,10 +52,9 @@ console_command = '/rails/bin/rails console'
     [http_service.checks.headers]
       X-Forwarded-Proto = 'https'
 
-# 256MB each: puma and Solid Queue each sit around 150MB RSS, so both
-# fit comfortably on their own machine. The web machine auto-stops when
-# idle (billed only while awake); the queue machine is the only
-# always-on box, which is what keeps the schedules alive.
+# 256MB is enough for the single Puma web machine (~150MB RSS). It auto-stops
+# when idle and is billed only while awake; there is no longer an always-on
+# queue machine.
 [[vm]]
   memory = '256mb'
   cpus = 1
