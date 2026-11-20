@@ -1,2 +1,7 @@
 [settings]
 env_file = ".env.local"
+
+[tools]
+# Hardcoded because the global ~/.config/mise/config.toml ruby pin would
+# otherwise shadow the .ruby-version legacy file; keep both in sync.
+ruby = "4.0.10"
