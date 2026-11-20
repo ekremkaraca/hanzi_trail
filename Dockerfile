@@ -10,7 +10,7 @@
 # The Ruby pin lives in .ruby-version, which mise and CI read directly.
 # The FROM tag cannot be derived from a file, so the version is restated
 # here; the guard below fails the build when the two drift.
-ARG RUBY_VERSION=4.0.9
+ARG RUBY_VERSION=4.0.10
 FROM docker.io/library/ruby:$RUBY_VERSION-slim AS base
 
 # Re-declared so the stage body can reference the pre-FROM ARG.
