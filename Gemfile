@@ -5,7 +5,7 @@ source 'https://rubygems.org'
 gem 'action_policy'
 gem 'aws-sdk-s3', require: false # R2 is S3-compatible; card audio storage
 gem 'bcrypt', '~> 3.1'
-gem 'bootsnap', '~> 1.24', '>= 1.24.6', require: false
+gem 'bootsnap', '~> 1.26', require: false
 gem 'faraday', '>= 2.15', require: false
 gem 'importmap-rails', '~> 2.2', '>= 2.2.3'
 gem 'jbuilder', '~> 2.15', '>= 2.15.1'
