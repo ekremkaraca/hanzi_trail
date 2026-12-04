@@ -185,13 +185,23 @@ class ReviewsController < ApplicationController
     # Re-insert so the active filter counts as most recently used.
     sessions.delete(review_session_key)
     sessions[review_session_key] = { "c" => reviewed_count + 1, "d" => Date.current.to_s }
-    # Bound the hash (see REVIEW_SESSION_LIMIT) so the session
-    # cookie cannot overflow.
-    session[:review_sessions] = sessions.last(REVIEW_SESSION_LIMIT).to_h if sessions.size > REVIEW_SESSION_LIMIT
+    trim_review_sessions!(sessions)
   end
 
   def reset_reviewed_count
-    session[:review_sessions] ||= {}
-    session[:review_sessions][review_session_key] = { "c" => 0, "d" => Date.current.to_s }
+    sessions = session[:review_sessions] ||= {}
+    # Re-insert so resetting a filter also marks it as most recently used.
+    sessions.delete(review_session_key)
+    sessions[review_session_key] = { "c" => 0, "d" => Date.current.to_s }
+    trim_review_sessions!(sessions)
+  end
+
+  # Bound the hash (see REVIEW_SESSION_LIMIT) so the session cookie cannot
+  # overflow. Hash#to_a preserves insertion order, so #last keeps the most
+  # recently used counters.
+  def trim_review_sessions!(sessions)
+    return unless sessions.size > REVIEW_SESSION_LIMIT
+
+    session[:review_sessions] = sessions.to_a.last(REVIEW_SESSION_LIMIT).to_h
   end
 end
