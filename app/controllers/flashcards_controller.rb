@@ -11,11 +11,17 @@ class FlashcardsController < ApplicationController
 
   # ?page=999999999 still costs the database a walk over every skipped
   # row before returning an empty page, so deep pages clamp here. Far
-  # above what the dataset can fill: 500 pages x 50 cards.
+  # above what the dataset can fill: 500 pages x 50 cards. The requested
+  # page is also clamped to the last real page below, so the pager cannot
+  # advertise "Page 500 of 84" or link Next to a page that clamps back.
   MAX_PAGE = 500
 
   def index
-    page = current_page
+    # Count before slicing: the page ceiling depends on the result size,
+    # and the summary/pager must agree with the rows actually rendered.
+    @total_flashcard_count = filtered_cards.count
+    @total_pages = [ (@total_flashcard_count.to_f / PER_PAGE).ceil, 1 ].max
+    page = [ current_page, @total_pages ].min
 
     # Load one row past the page so the view can offer a
     # "Next" link, then hand the page exactly PER_PAGE cards.
@@ -28,14 +34,15 @@ class FlashcardsController < ApplicationController
             .offset((page - 1) * PER_PAGE)
             .to_a
 
-    @has_more_flashcards = cards.size > PER_PAGE
     @flashcards = cards.first(PER_PAGE)
     @current_page = page
     # Issue 14: a result count and a "Page X of Y" indicator. The count
     # reuses the same filtered relation so it always matches the rows on
     # screen; an empty result still reads "Page 1 of 1".
-    @total_flashcard_count = filtered_cards.count
-    @total_pages = [ (@total_flashcard_count.to_f / PER_PAGE).ceil, 1 ].max
+    # Derive Next from the real page ceiling, not from the extra row: a
+    # clamped request on the last page loads no 51st row, and a page past
+    # the ceiling must not link to a page that clamps back to itself.
+    @has_more_flashcards = page < @total_pages
   end
 
   def show; end
@@ -53,28 +60,14 @@ class FlashcardsController < ApplicationController
     authorize! Flashcard
 
     @flashcard = Flashcard.new(flashcard_params)
-
-    if @flashcard.save
-      redirect_to @flashcard, notice: "Flashcard was successfully created."
-    else
-      render :new, status: :unprocessable_content
-    end
-  rescue ActiveRecord::RecordNotUnique
-    # Two curators creating the same character can both pass the uniqueness
-    # validation; the loser's INSERT hits the unique index. Surface it as a
-    # form error instead of a 500.
-    @flashcard.errors.add(:character, :taken)
-    render :new, status: :unprocessable_content
+    save_flashcard(:new, "Flashcard was successfully created.")
   end
 
   def update
     authorize! @flashcard
 
-    if @flashcard.update(flashcard_params)
-      redirect_to @flashcard, notice: "Flashcard was successfully updated."
-    else
-      render :edit, status: :unprocessable_content
-    end
+    @flashcard.assign_attributes(flashcard_params)
+    save_flashcard(:edit, "Flashcard was successfully updated.")
   end
 
   def destroy
@@ -85,6 +78,21 @@ class FlashcardsController < ApplicationController
   end
 
   private
+
+  # Two curators saving the same character can both pass the uniqueness
+  # validation; the loser's write hits the unique index. Surface that race as
+  # a form error on the same page instead of a 500. Create and update share
+  # this path so the rescue cannot drift away from one of them.
+  def save_flashcard(form, notice)
+    if @flashcard.save
+      redirect_to @flashcard, notice: notice
+    else
+      render form, status: :unprocessable_content
+    end
+  rescue ActiveRecord::RecordNotUnique
+    @flashcard.errors.add(:character, :taken)
+    render form, status: :unprocessable_content
+  end
 
   # The shared filter chain behind the index page and its result count,
   # so the two can never drift apart.

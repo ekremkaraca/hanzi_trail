@@ -27,8 +27,9 @@
       data-action="click->review#speak"
       <%# Pre-rendered audio (nil until the render task covers the card);
           the controller plays this instead of speechSynthesis when set,
-          and keeps the button enabled even without a browser voice. %>
-      data-audio-url="<%= flashcard.audio_url %>"
+          and keeps the button enabled even without a browser voice.
+          Omit the attribute entirely when the CDN base is unset. %>
+      <% if (audio_url = flashcard.audio_url) %>data-audio-url="<%= audio_url %>"<% end %>
       aria-describedby="review-voice-hint"
     >
       <svg class="icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">

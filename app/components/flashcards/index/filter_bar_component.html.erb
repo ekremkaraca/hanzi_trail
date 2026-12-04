@@ -51,7 +51,8 @@
       <div class="filter-field">
         <%= form.label :story_status, "Story" %>
         <%= form.select :story_status,
-              [["All", ""], ["Missing", "missing"], ["Draft", "draft"], ["Curated", "curated"]],
+              [["All", ""], ["Missing", "missing"], ["Draft", "draft"], ["Curated", "curated"],
+               ["Short stories", "short"]],
               { selected: story_status },
               data: { action: "auto-submit#submit" } %>
       </div>

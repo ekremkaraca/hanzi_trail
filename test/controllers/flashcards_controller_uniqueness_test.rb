@@ -31,4 +31,25 @@ class FlashcardsControllerTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_content
     assert_select ".notice--danger li", text: /already been taken/i
   end
+
+  test "update renders a form error when the character update loses a uniqueness race" do
+    sign_in_as users(:one)
+    card = flashcards(:network)
+
+    # Same lost-race simulation as create: the UPDATE hits the unique index
+    # instead of the validation, and the edit form must show the error.
+    original_save = Flashcard.instance_method(:save)
+    Flashcard.define_method(:save) do |*|
+      raise ActiveRecord::RecordNotUnique, "stub update race"
+    end
+
+    begin
+      patch flashcard_url(card), params: { flashcard: { character: "算" } }
+    ensure
+      Flashcard.define_method(:save, original_save)
+    end
+
+    assert_response :unprocessable_content
+    assert_select ".notice--danger li", text: /already been taken/i
+  end
 end

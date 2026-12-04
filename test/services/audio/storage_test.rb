@@ -59,6 +59,16 @@ module Audio
       end
     end
 
+    test "public_url is nil when the CDN base is not configured" do
+      with_storage_env do
+        ENV.delete("R2_CDN_BASE")
+
+        # Audio is optional; a missing CDN base must disable pre-rendered
+        # audio (browser speech still works) rather than raise on a page view.
+        assert_nil AudioStorage.public_url("words/12-xiaoxiao.mp3")
+      end
+    end
+
     test "missing storage config fails loudly, naming the variable" do
       AudioStorage.client = nil
       with_storage_env do
