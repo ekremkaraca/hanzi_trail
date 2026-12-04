@@ -648,4 +648,20 @@ class ReviewsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 2, session[:review_sessions].size,
                  "the crafted category collided with the {source: hsk, category: a} key"
   end
+
+  # Regression: trimming used Hash#last, which raises NoMethodError. The raise
+  # happened after the scheduler committed the rating, so the card advanced
+  # and every later rating in that session 500ed.
+  test "rating still succeeds once the session holds the limit of filter keys" do
+    21.times { |index| patch review_reset_path(source: "f#{index}") }
+    assert_equal 20, session[:review_sessions].size,
+                 "reset should bound the filter-counter hash"
+
+    patch review_flashcard_path(flashcards(:network)),
+          params: { review: { rating: "good" } }
+
+    assert_redirected_to review_path
+    assert_equal "Review saved.", flash[:notice]
+    assert_equal 20, session[:review_sessions].size
+  end
 end
