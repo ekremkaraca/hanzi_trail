@@ -167,6 +167,34 @@ class ReviewsControllerTest < ActionDispatch::IntegrationTest
     store.singleton_class.send(:remove_method, :increment) if store&.singleton_class&.method_defined?(:increment, false)
   end
 
+  test "rate limits anonymous writes per visitor, not per client address" do
+    store = ActionController::Base.cache_store
+    counts = Hash.new(0)
+    # Emulate a real counter store: NullStore in test keeps nothing, and
+    # Minitest 6 has no stub.
+    store.define_singleton_method(:increment) do |key, amount = 1, **|
+      counts[key] += amount
+    end
+    other_visitor = open_session
+    flashcards(:hsk_one).update!(next_review_at: 1.minute.ago)
+
+    61.times do
+      patch review_flashcard_url(@flashcard), params: { review: { rating: "good" } }
+    end
+
+    assert_equal "Too many reviews, please slow down.", flash[:alert]
+
+    assert_difference -> { ReviewAttempt.count }, 1 do
+      other_visitor.patch review_flashcard_url(flashcards(:hsk_one)), params: {
+        review: { rating: "good" }
+      }
+    end
+    assert_equal "Review saved.", other_visitor.flash[:notice],
+                 "a second visitor on the same address must keep their own budget"
+  ensure
+    store.singleton_class.send(:remove_method, :increment) if store&.singleton_class&.method_defined?(:increment, false)
+  end
+
   test "should redirect on invalid rating" do
     patch review_flashcard_url(@flashcard), params: {
       review: { rating: "invalid" }
@@ -518,6 +546,33 @@ class ReviewsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "That card is not in the current review filter.", flash[:alert]
   end
 
+  # Regression: the write path resolved cards through the filter-only scope,
+  # so PATCHing a card id bypassed the daily new-card cap that the read path
+  # enforces.
+  test "rejects rating a new card once the daily new-card cap is reached" do
+    blocked = flashcards(:network)
+    blocked.update!(next_review_at: 1.minute.ago, review_count: 0)
+
+    DueFlashcards::NEW_CARDS_PER_DAY.times do |index|
+      card = Flashcard.create!(
+        character: "测#{index}",
+        pinyin: "ce4 shi4 #{index}",
+        meaning: "test #{index}",
+        category: "technical",
+        source: "hsk",
+        hsk_level: "new-3"
+      )
+      card.update_columns(review_count: 1, next_review_at: 1.day.from_now)
+      ReviewAttempt.create!(flashcard: card, rating: "good", reviewed_at: Time.current)
+    end
+
+    patch review_flashcard_path(blocked), params: { review: { rating: "good" } }
+
+    assert_redirected_to review_path
+    assert_equal "Daily new-card limit reached. Pick an HSK level to drill more.", flash[:alert]
+    assert_equal 0, blocked.reload.review_count
+  end
+
   test "redirects with an alert when saving the review fails validation" do
     flashcard = flashcards(:network)
     flashcard.update!(next_review_at: 1.minute.ago)
@@ -647,5 +702,21 @@ class ReviewsControllerTest < ActionDispatch::IntegrationTest
 
     assert_equal 2, session[:review_sessions].size,
                  "the crafted category collided with the {source: hsk, category: a} key"
+  end
+
+  # Regression: trimming used Hash#last, which raises NoMethodError. The raise
+  # happened after the scheduler committed the rating, so the card advanced
+  # and every later rating in that session 500ed.
+  test "rating still succeeds once the session holds the limit of filter keys" do
+    21.times { |index| patch review_reset_path(source: "f#{index}") }
+    assert_equal 20, session[:review_sessions].size,
+                 "reset should bound the filter-counter hash"
+
+    patch review_flashcard_path(flashcards(:network)),
+          params: { review: { rating: "good" } }
+
+    assert_redirected_to review_path
+    assert_equal "Review saved.", flash[:notice]
+    assert_equal 20, session[:review_sessions].size
   end
 end

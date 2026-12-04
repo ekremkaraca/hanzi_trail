@@ -26,7 +26,12 @@ class ReviewsController < ApplicationController
   # scheduling state, so a scripted flood must cost something even with
   # the auth flag off. 60 per minute is far above human review pace and
   # still bounds how fast rows can be written.
+  #
+  # Keyed on a signed per-visitor token, not request.remote_ip: visitors
+  # behind one NAT would otherwise share a bucket, and the address itself
+  # is caller-controlled unless every proxy hop is trusted.
   rate_limit to: 60, within: 1.minute, only: :update,
+             by: -> { review_visitor_id },
              with: -> { redirect_to review_path(filter_params), alert: "Too many reviews, please slow down." }
 
   # One session[:review_sessions] key is created per filter
@@ -46,10 +51,12 @@ class ReviewsController < ApplicationController
     # Keep invalid input as a redirect instead of surfacing a 500 from the service.
     return redirect_to review_path, alert: "Invalid review rating." unless Flashcard::REVIEW_RATINGS.include?(rating)
 
-    # Find through the queue scope so filtered review URLs cannot rate outside cards.
-    flashcard = Review::Queue.new(filters: filter_params)
-                             .scope
-                             .find(QueryParam.scalar(params.expect(:flashcard_id)))
+    # Find through the queue's due scope: the same filters, due-date check,
+    # and daily new-card cap the read path uses. A card id alone must not be
+    # able to bypass the pacing by rating a card the queue would not offer.
+    queue = Review::Queue.new(filters: filter_params)
+    flashcard_id = QueryParam.scalar(params.expect(:flashcard_id))
+    flashcard = queue.due_scope.find(flashcard_id)
 
     # Scheduler owns the locked mutation and review-attempt side effect.
     Review::Scheduler.new(
@@ -71,7 +78,7 @@ class ReviewsController < ApplicationController
                 alert: "This card is not due for review."
   rescue ActiveRecord::RecordNotFound
     redirect_to review_path(filter_params),
-                alert: "That card is not in the current review filter."
+                alert: review_unavailable_message(queue, flashcard_id)
   rescue ActiveRecord::RecordInvalid
     # The scheduler's update!/create! only writes
     # server-controlled fields, so this should be
@@ -96,6 +103,15 @@ class ReviewsController < ApplicationController
   end
 
   private
+
+  # A RecordNotFound from the due scope has three distinct causes; keep the
+  # alert specific so a capped new card is not reported as a filter miss.
+  def review_unavailable_message(queue, flashcard_id)
+    return "That card is not in the current review filter." unless queue.scope.exists?(id: flashcard_id)
+    return "This card is not due for review." unless Flashcard.due_for_review.exists?(id: flashcard_id)
+
+    "Daily new-card limit reached. Pick an HSK level to drill more."
+  end
 
   # Shared by show and the turbo_stream branch of update so both render
   # the exact same page state after a rating.
@@ -134,6 +150,12 @@ class ReviewsController < ApplicationController
 
       raw["c"].to_i
     end
+  end
+
+  # Signed so a client cannot mint fresh identities to dodge the limiter;
+  # permanent so a returning visitor keeps one budget.
+  def review_visitor_id
+    cookies.permanent.signed[:review_visitor_id] ||= SecureRandom.uuid
   end
 
   def review_params
@@ -185,13 +207,23 @@ class ReviewsController < ApplicationController
     # Re-insert so the active filter counts as most recently used.
     sessions.delete(review_session_key)
     sessions[review_session_key] = { "c" => reviewed_count + 1, "d" => Date.current.to_s }
-    # Bound the hash (see REVIEW_SESSION_LIMIT) so the session
-    # cookie cannot overflow.
-    session[:review_sessions] = sessions.last(REVIEW_SESSION_LIMIT).to_h if sessions.size > REVIEW_SESSION_LIMIT
+    trim_review_sessions!(sessions)
   end
 
   def reset_reviewed_count
-    session[:review_sessions] ||= {}
-    session[:review_sessions][review_session_key] = { "c" => 0, "d" => Date.current.to_s }
+    sessions = session[:review_sessions] ||= {}
+    # Re-insert so resetting a filter also marks it as most recently used.
+    sessions.delete(review_session_key)
+    sessions[review_session_key] = { "c" => 0, "d" => Date.current.to_s }
+    trim_review_sessions!(sessions)
+  end
+
+  # Bound the hash (see REVIEW_SESSION_LIMIT) so the session cookie cannot
+  # overflow. Hash#to_a preserves insertion order, so #last keeps the most
+  # recently used counters.
+  def trim_review_sessions!(sessions)
+    return unless sessions.size > REVIEW_SESSION_LIMIT
+
+    session[:review_sessions] = sessions.to_a.last(REVIEW_SESSION_LIMIT).to_h
   end
 end
