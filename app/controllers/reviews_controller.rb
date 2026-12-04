@@ -26,7 +26,12 @@ class ReviewsController < ApplicationController
   # scheduling state, so a scripted flood must cost something even with
   # the auth flag off. 60 per minute is far above human review pace and
   # still bounds how fast rows can be written.
+  #
+  # Keyed on a signed per-visitor token, not request.remote_ip: visitors
+  # behind one NAT would otherwise share a bucket, and the address itself
+  # is caller-controlled unless every proxy hop is trusted.
   rate_limit to: 60, within: 1.minute, only: :update,
+             by: -> { review_visitor_id },
              with: -> { redirect_to review_path(filter_params), alert: "Too many reviews, please slow down." }
 
   # One session[:review_sessions] key is created per filter
@@ -145,6 +150,12 @@ class ReviewsController < ApplicationController
 
       raw["c"].to_i
     end
+  end
+
+  # Signed so a client cannot mint fresh identities to dodge the limiter;
+  # permanent so a returning visitor keeps one budget.
+  def review_visitor_id
+    cookies.permanent.signed[:review_visitor_id] ||= SecureRandom.uuid
   end
 
   def review_params
