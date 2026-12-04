@@ -102,47 +102,38 @@ module Review
       end
     end
 
-    test "again soft-resets the streak and floors ease descent" do
+    test "again resets the streak and floors ease descent" do
       freeze_time do
         flashcard = fresh_due_card(ease: 1.35, success_streak: 4)
         Review::Scheduler.new(flashcard: flashcard, rating: "again").call
         flashcard.reload
 
-        # Relearn is always the same minute; the lapse costs two streak
-        # steps, not the whole curve.
+        # Relearn is always the same minute; the lapse restarts the curve
+        # so the next Good cannot multiply the pre-lapse streak.
         assert_equal 1.minute.from_now.to_i, flashcard.next_review_at.to_i
-        assert_equal 2, flashcard.success_streak
+        assert_equal 0, flashcard.success_streak
         assert_equal 1.3, flashcard.ease.round(2)
       end
     end
 
-    test "a mature card keeps most of its interval growth through lapses" do
+    test "a lapse drops the next good back to the base interval" do
       freeze_time do
-        flashcard = fresh_due_card(success_streak: 4)
+        # A mature card that slips must not jump from one minute to months:
+        # this is the 180-day regression the soft reset allowed.
+        flashcard = fresh_due_card(ease: 2.5, success_streak: 7)
 
-        # First lapse: streak 4 -> 2 and ease 2.5 -> 2.3, so the next Good
-        # is 3d * 2.3^2, meaningfully above a fresh card's 3d.
         Review::Scheduler.new(flashcard: flashcard, rating: "again").call
         travel_to flashcard.reload.next_review_at + 1.minute
         Review::Scheduler.new(flashcard: flashcard.reload, rating: "good").call
         flashcard.reload
-        assert_in_delta 3.days * (2.3**2), flashcard.next_review_at - Time.current, 1.minute
-        assert_equal 3, flashcard.success_streak
 
-        # Second lapse from streak 3: 3 -> 1, ease 2.3 -> 2.1 (again is
-        # -0.2), still not fully reset.
+        # Streak restarted at 0, so the Good is 3d * 2.3^0, not the cap.
+        assert_in_delta 3.days, flashcard.next_review_at - Time.current, 1.minute
+        assert_equal 1, flashcard.success_streak
+
+        # A second lapse behaves the same way.
         travel_to flashcard.next_review_at + 1.minute
         Review::Scheduler.new(flashcard: flashcard.reload, rating: "again").call
-        travel_to flashcard.reload.next_review_at + 1.minute
-        Review::Scheduler.new(flashcard: flashcard.reload, rating: "good").call
-        flashcard.reload
-        assert_in_delta 3.days * 2.1, flashcard.next_review_at - Time.current, 1.minute
-        assert_equal 2, flashcard.success_streak
-
-        # Repeated lapses bottom out at 0 without going negative.
-        travel_to flashcard.next_review_at + 1.minute
-        Review::Scheduler.new(flashcard: flashcard.reload, rating: "again").call
-        flashcard.reload
         assert_equal 0, flashcard.success_streak
       end
     end
