@@ -8,5 +8,7 @@ class Session < ApplicationRecord
   belongs_to :user
 
   scope :active, -> { where("expires_at > ?", Time.current) }
-  scope :expired, -> { where(expires_at: ..Time.current) }
+  # NULL expiry means the row predates the TTL (or was written before the
+  # column existed) and can never become active, so it is purgeable too.
+  scope :expired, -> { where(expires_at: ..Time.current).or(where(expires_at: nil)) }
 end
