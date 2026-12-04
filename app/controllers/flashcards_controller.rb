@@ -60,28 +60,14 @@ class FlashcardsController < ApplicationController
     authorize! Flashcard
 
     @flashcard = Flashcard.new(flashcard_params)
-
-    if @flashcard.save
-      redirect_to @flashcard, notice: "Flashcard was successfully created."
-    else
-      render :new, status: :unprocessable_content
-    end
-  rescue ActiveRecord::RecordNotUnique
-    # Two curators creating the same character can both pass the uniqueness
-    # validation; the loser's INSERT hits the unique index. Surface it as a
-    # form error instead of a 500.
-    @flashcard.errors.add(:character, :taken)
-    render :new, status: :unprocessable_content
+    save_flashcard(:new, "Flashcard was successfully created.")
   end
 
   def update
     authorize! @flashcard
 
-    if @flashcard.update(flashcard_params)
-      redirect_to @flashcard, notice: "Flashcard was successfully updated."
-    else
-      render :edit, status: :unprocessable_content
-    end
+    @flashcard.assign_attributes(flashcard_params)
+    save_flashcard(:edit, "Flashcard was successfully updated.")
   end
 
   def destroy
@@ -92,6 +78,21 @@ class FlashcardsController < ApplicationController
   end
 
   private
+
+  # Two curators saving the same character can both pass the uniqueness
+  # validation; the loser's write hits the unique index. Surface that race as
+  # a form error on the same page instead of a 500. Create and update share
+  # this path so the rescue cannot drift away from one of them.
+  def save_flashcard(form, notice)
+    if @flashcard.save
+      redirect_to @flashcard, notice: notice
+    else
+      render form, status: :unprocessable_content
+    end
+  rescue ActiveRecord::RecordNotUnique
+    @flashcard.errors.add(:character, :taken)
+    render form, status: :unprocessable_content
+  end
 
   # The shared filter chain behind the index page and its result count,
   # so the two can never drift apart.
