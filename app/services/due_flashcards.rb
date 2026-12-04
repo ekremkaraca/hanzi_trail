@@ -38,16 +38,20 @@ class DueFlashcards
     due.where(review_count: 0).limit(remaining).pluck(:id)
   end
 
-  # New cards introduced today = cards whose only review so far happened
-  # today (review_count == 1 with an attempt in today's local window).
-  # Known edge: a card rated "again" twice today has review_count 2 and
-  # stops counting, so the cap can leak by a few cards on heavy-again days
-  # - acceptable for a governor, and it leaks toward MORE practice, not less.
+  # New cards introduced today = cards whose first-ever attempt happened in
+  # today's local window. Counting review_count == 1 was wrong: a second
+  # "again" today pushed the card to 2 and stopped it counting, so the cap
+  # leaked toward more new cards exactly when a learner was struggling.
+  # "No attempt before today" is independent of how many times the card was
+  # rated since, and it still excludes cards carried over from yesterday.
   def introduced_today
+    earlier_attempts = ReviewAttempt
+                       .where(reviewed_at: ...Date.current.beginning_of_day)
+                       .select(:flashcard_id)
+
     ReviewAttempt
       .where(reviewed_at: Date.current.all_day)
-      .joins(:flashcard)
-      .where(flashcards: { review_count: 1 })
+      .where.not(flashcard_id: earlier_attempts)
       .distinct
       .count(:flashcard_id)
   end

@@ -4,6 +4,9 @@ module Review
   class QueueTest < ActiveSupport::TestCase
     setup do
       Flashcard.update_all(next_review_at: 1.day.from_now)
+      # The daily new-card budget reads today's attempts globally, so the
+      # fixture attempt on an unreviewed card would skew the cap assertions.
+      ReviewAttempt.delete_all
     end
 
     test "next_card returns nil when no cards are due" do
