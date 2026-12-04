@@ -244,6 +244,10 @@ class FlashcardTest < ActiveSupport::TestCase
     assert_equal Flashcard.count, Flashcard.by_story_status("").count
   end
 
+  test "by_story_status scope ignores an unknown value instead of blanking the index" do
+    assert_equal Flashcard.count, Flashcard.by_story_status("bogus").count
+  end
+
   test "missing_story scope returns cards with missing story" do
     @default_card.update!(story_status: "curated")
     hsk = flashcards(:hsk_one)
