@@ -138,6 +138,58 @@ class CharacterEntriesControllerTest < ActionDispatch::IntegrationTest
     ActiveSupport::Notifications.unsubscribe(counter) if counter
   end
 
+  test "destroy re-checks required cards after locking the entry" do
+    sign_in_as users(:one)
+    entry = CharacterEntry.create!(character: "爱")
+    card = flashcards(:network)
+
+    # Simulate a card gaining the character between the request's first
+    # look at the entry and the delete: the lock is the point where the
+    # controller must re-read the dependency before destroying.
+    original_lock = CharacterEntry.instance_method(:lock!)
+    CharacterEntry.define_method(:lock!) do
+      card.update_columns(character: "爱")
+      original_lock.bind(self).call
+    end
+
+    begin
+      assert_no_difference "CharacterEntry.count" do
+        delete character_entry_path(entry)
+      end
+    ensure
+      CharacterEntry.define_method(:lock!, original_lock)
+    end
+
+    assert_redirected_to character_entry_path(entry)
+    assert_equal "爱 is still part of 1 card(s); delete or edit those cards first.",
+                 flash[:alert]
+    assert CharacterEntry.exists?(entry.id)
+  end
+
+  test "destroy reports a concurrent link instead of a 500" do
+    sign_in_as users(:one)
+    entry = CharacterEntry.create!(character: "鑫")
+
+    # A link inserted after the lock is the remaining window; the database
+    # refuses the delete and the controller must turn that into an alert.
+    original_destroy = CharacterEntry.instance_method(:destroy!)
+    CharacterEntry.define_method(:destroy!) do
+      raise ActiveRecord::InvalidForeignKey, "stub concurrent link"
+    end
+
+    begin
+      assert_no_difference "CharacterEntry.count" do
+        delete character_entry_path(entry)
+      end
+    ensure
+      CharacterEntry.define_method(:destroy!, original_destroy)
+    end
+
+    assert_redirected_to character_entry_path(entry)
+    assert_match(/still part of a card/, flash[:alert])
+    assert CharacterEntry.exists?(entry.id)
+  end
+
   test "curator destroys an entry no card needs" do
     sign_in_as users(:one)
     entry = CharacterEntry.create!(character: "鑫")
