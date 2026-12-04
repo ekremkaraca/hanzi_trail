@@ -518,6 +518,33 @@ class ReviewsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "That card is not in the current review filter.", flash[:alert]
   end
 
+  # Regression: the write path resolved cards through the filter-only scope,
+  # so PATCHing a card id bypassed the daily new-card cap that the read path
+  # enforces.
+  test "rejects rating a new card once the daily new-card cap is reached" do
+    blocked = flashcards(:network)
+    blocked.update!(next_review_at: 1.minute.ago, review_count: 0)
+
+    DueFlashcards::NEW_CARDS_PER_DAY.times do |index|
+      card = Flashcard.create!(
+        character: "测#{index}",
+        pinyin: "ce4 shi4 #{index}",
+        meaning: "test #{index}",
+        category: "technical",
+        source: "hsk",
+        hsk_level: "new-3"
+      )
+      card.update_columns(review_count: 1, next_review_at: 1.day.from_now)
+      ReviewAttempt.create!(flashcard: card, rating: "good", reviewed_at: Time.current)
+    end
+
+    patch review_flashcard_path(blocked), params: { review: { rating: "good" } }
+
+    assert_redirected_to review_path
+    assert_equal "Daily new-card limit reached. Pick an HSK level to drill more.", flash[:alert]
+    assert_equal 0, blocked.reload.review_count
+  end
+
   test "redirects with an alert when saving the review fails validation" do
     flashcard = flashcards(:network)
     flashcard.update!(next_review_at: 1.minute.ago)
