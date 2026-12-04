@@ -46,10 +46,12 @@ class ReviewsController < ApplicationController
     # Keep invalid input as a redirect instead of surfacing a 500 from the service.
     return redirect_to review_path, alert: "Invalid review rating." unless Flashcard::REVIEW_RATINGS.include?(rating)
 
-    # Find through the queue scope so filtered review URLs cannot rate outside cards.
-    flashcard = Review::Queue.new(filters: filter_params)
-                             .scope
-                             .find(QueryParam.scalar(params.expect(:flashcard_id)))
+    # Find through the queue's due scope: the same filters, due-date check,
+    # and daily new-card cap the read path uses. A card id alone must not be
+    # able to bypass the pacing by rating a card the queue would not offer.
+    queue = Review::Queue.new(filters: filter_params)
+    flashcard_id = QueryParam.scalar(params.expect(:flashcard_id))
+    flashcard = queue.due_scope.find(flashcard_id)
 
     # Scheduler owns the locked mutation and review-attempt side effect.
     Review::Scheduler.new(
@@ -71,7 +73,7 @@ class ReviewsController < ApplicationController
                 alert: "This card is not due for review."
   rescue ActiveRecord::RecordNotFound
     redirect_to review_path(filter_params),
-                alert: "That card is not in the current review filter."
+                alert: review_unavailable_message(queue, flashcard_id)
   rescue ActiveRecord::RecordInvalid
     # The scheduler's update!/create! only writes
     # server-controlled fields, so this should be
@@ -96,6 +98,15 @@ class ReviewsController < ApplicationController
   end
 
   private
+
+  # A RecordNotFound from the due scope has three distinct causes; keep the
+  # alert specific so a capped new card is not reported as a filter miss.
+  def review_unavailable_message(queue, flashcard_id)
+    return "That card is not in the current review filter." unless queue.scope.exists?(id: flashcard_id)
+    return "This card is not due for review." unless Flashcard.due_for_review.exists?(id: flashcard_id)
+
+    "Daily new-card limit reached. Pick an HSK level to drill more."
+  end
 
   # Shared by show and the turbo_stream branch of update so both render
   # the exact same page state after a rating.

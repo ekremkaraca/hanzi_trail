@@ -30,6 +30,13 @@ module Review
         .with_story_filter(filters[:story_status])
     end
 
+    # Cards this filter may present or rate: filters + due date + new-card
+    # pacing. The write path resolves ids through this too, so a raw PATCH
+    # cannot skip the daily cap.
+    def due_scope
+      DueFlashcards.call(scope:, new_cap:)
+    end
+
     private
 
     # One LIMIT read per queue instance, shared by next_card and
@@ -37,7 +44,7 @@ module Review
     # view - a LIMIT 1 for the card and a separate full COUNT for the
     # number - and the COUNT had no bound at all.
     def due_page
-      @due_page ||= DueFlashcards.call(scope:, new_cap:).limit(DUE_READ_CAP).to_a
+      @due_page ||= due_scope.limit(DUE_READ_CAP).to_a
     end
 
     # The 20/day cap paces casual review so new cards trickle in. An
