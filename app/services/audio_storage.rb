@@ -24,10 +24,16 @@ module AudioStorage
   end
 
   def self.public_url(key)
+    # Audio is optional: without a CDN base the card falls back to browser
+    # speech, so a missing env var disables the URL instead of raising on a
+    # page view. Production boot checks flag the misconfiguration separately.
+    base = ENV["R2_CDN_BASE"].presence
+    return nil unless base
+
     # Encode each path segment so a key carrying URL-special characters still
     # yields a valid URL; the '/' separators between segments are preserved.
     encoded = key.split("/").map { |segment| ERB::Util.url_encode(segment) }.join("/")
-    "#{ENV.fetch('R2_CDN_BASE')}/#{encoded}"
+    "#{base}/#{encoded}"
   end
 
   # Injectable for tests (a real client would need live credentials).

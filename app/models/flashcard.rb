@@ -59,7 +59,7 @@ class Flashcard < ApplicationRecord
   scope :by_source, ->(source) { SOURCES.include?(source) ? where(source: source) : all }
   scope :by_hsk_level, ->(hsk_level) { hsk_level.present? ? where(hsk_level: hsk_level) : all }
   scope :by_category, ->(category) { category.present? ? where(category: category) : all }
-  scope :by_story_status, ->(story_status) { story_status.present? ? where(story_status: story_status) : all }
+  scope :by_story_status, ->(story_status) { STORY_STATUSES.include?(story_status) ? where(story_status: story_status) : all }
 
   scope :search, lambda { |query|
     if query.present?
