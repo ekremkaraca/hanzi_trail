@@ -367,11 +367,38 @@ class FlashcardsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "index clamps a page past the last real page instead of linking to itself" do
+    120.times do |i|
+      Flashcard.create!(
+        character: "钳#{format('%03d', i)}",
+        pinyin: "qián",
+        meaning: "clampmarker",
+        category: "clamp_test",
+        source: "curated"
+      )
+    end
+
+    get flashcards_path, params: { category: "clamp_test", page: 99 }
+
+    assert_response :success
+    # 120 cards at 50/page = 3 pages; the deep request lands on the last one.
+    assert_equal 3, assigns(:current_page)
+    assert_select ".flashcards-results-summary", text: "Page 3 of 3 · 120 cards"
+    # The old code reported "Page 500 of 3" and linked Next to page 100,
+    # which clamped back to the same page forever.
+    assert_select "a[href=?]", flashcards_path(category: "clamp_test", page: 100),
+                  text: "Next →", count: 0
+    assert_select "a[href=?]", flashcards_path(category: "clamp_test", page: 2),
+                  text: "← Previous"
+  end
+
   test "index clamps an absurdly deep page instead of walking the offset" do
     get flashcards_path, params: { page: "999999999" }
 
     assert_response :success
-    assert_equal FlashcardsController::MAX_PAGE, assigns(:current_page)
+    # The fixtures fit one page, so the ceiling is the last real page, not
+    # MAX_PAGE (which still bounds the offset when the dataset is huge).
+    assert_equal assigns(:total_pages), assigns(:current_page)
   end
 
   # Regression: raw query-string values that are not Strings reached a

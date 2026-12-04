@@ -11,11 +11,17 @@ class FlashcardsController < ApplicationController
 
   # ?page=999999999 still costs the database a walk over every skipped
   # row before returning an empty page, so deep pages clamp here. Far
-  # above what the dataset can fill: 500 pages x 50 cards.
+  # above what the dataset can fill: 500 pages x 50 cards. The requested
+  # page is also clamped to the last real page below, so the pager cannot
+  # advertise "Page 500 of 84" or link Next to a page that clamps back.
   MAX_PAGE = 500
 
   def index
-    page = current_page
+    # Count before slicing: the page ceiling depends on the result size,
+    # and the summary/pager must agree with the rows actually rendered.
+    @total_flashcard_count = filtered_cards.count
+    @total_pages = [ (@total_flashcard_count.to_f / PER_PAGE).ceil, 1 ].max
+    page = [ current_page, @total_pages ].min
 
     # Load one row past the page so the view can offer a
     # "Next" link, then hand the page exactly PER_PAGE cards.
@@ -28,14 +34,15 @@ class FlashcardsController < ApplicationController
             .offset((page - 1) * PER_PAGE)
             .to_a
 
-    @has_more_flashcards = cards.size > PER_PAGE
     @flashcards = cards.first(PER_PAGE)
     @current_page = page
     # Issue 14: a result count and a "Page X of Y" indicator. The count
     # reuses the same filtered relation so it always matches the rows on
     # screen; an empty result still reads "Page 1 of 1".
-    @total_flashcard_count = filtered_cards.count
-    @total_pages = [ (@total_flashcard_count.to_f / PER_PAGE).ceil, 1 ].max
+    # Derive Next from the real page ceiling, not from the extra row: a
+    # clamped request on the last page loads no 51st row, and a page past
+    # the ceiling must not link to a page that clamps back to itself.
+    @has_more_flashcards = page < @total_pages
   end
 
   def show; end
