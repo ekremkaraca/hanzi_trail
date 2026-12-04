@@ -54,10 +54,12 @@ module Review
       new_ease = clamp_ease(flashcard.ease + EASE_DELTA.fetch(rating))
       new_streak =
         case rating
-        # A lapse soft-resets: mature cards keep most of their curve
-        # (streak - 2) so one slip doesn't drop a 180d card back to a
-        # 3d next-Good and re-flood the queue with known words.
-        when "again" then [ flashcard.success_streak - 2, 0 ].max
+        # A lapse restarts the curve. Keeping part of the streak (the old
+        # streak - 2 soft reset) let the next Good multiply a mature streak
+        # straight into INTERVAL_CAP: one minute after an Again, a card with
+        # streak 7/ease 2.5 jumped to 180 days. Ease still carries the memory
+        # of the slip (-0.2), so recovery is slower than a fresh card's.
+        when "again" then 0
         # Hard means growth *pauses* (ease penalty + division shrink
         # the interval), so pressing Hard repeatedly must shrink, not
         # compound.
