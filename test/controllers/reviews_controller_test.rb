@@ -167,6 +167,34 @@ class ReviewsControllerTest < ActionDispatch::IntegrationTest
     store.singleton_class.send(:remove_method, :increment) if store&.singleton_class&.method_defined?(:increment, false)
   end
 
+  test "rate limits anonymous writes per visitor, not per client address" do
+    store = ActionController::Base.cache_store
+    counts = Hash.new(0)
+    # Emulate a real counter store: NullStore in test keeps nothing, and
+    # Minitest 6 has no stub.
+    store.define_singleton_method(:increment) do |key, amount = 1, **|
+      counts[key] += amount
+    end
+    other_visitor = open_session
+    flashcards(:hsk_one).update!(next_review_at: 1.minute.ago)
+
+    61.times do
+      patch review_flashcard_url(@flashcard), params: { review: { rating: "good" } }
+    end
+
+    assert_equal "Too many reviews, please slow down.", flash[:alert]
+
+    assert_difference -> { ReviewAttempt.count }, 1 do
+      other_visitor.patch review_flashcard_url(flashcards(:hsk_one)), params: {
+        review: { rating: "good" }
+      }
+    end
+    assert_equal "Review saved.", other_visitor.flash[:notice],
+                 "a second visitor on the same address must keep their own budget"
+  ensure
+    store.singleton_class.send(:remove_method, :increment) if store&.singleton_class&.method_defined?(:increment, false)
+  end
+
   test "should redirect on invalid rating" do
     patch review_flashcard_url(@flashcard), params: {
       review: { rating: "invalid" }
