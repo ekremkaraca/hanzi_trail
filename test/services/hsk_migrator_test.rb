@@ -40,6 +40,27 @@ class HskMigratorTest < ActiveSupport::TestCase
     assert ReviewAttempt.exists?(attempt.id), "its review history must survive a failed preflight"
   end
 
+  # Regression: the preflight only checked that the file parsed as an array,
+  # while the per-entry shape checks ran during import - after the old cards
+  # had been destroyed. One entry missing "meanings" was enough to lose the
+  # deck.
+  test "a shape-invalid entry aborts before deleting old cards" do
+    card = flashcards(:hsk_one)
+    attempt = card.review_attempts.create!(rating: "good")
+
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "1.json"), [
+        { "simplified" => "爱", "forms" => [ { "transcriptions" => { "pinyin" => "ài" } } ] }
+      ].to_json)
+      (2..5).each { |level| FileUtils.cp(SAMPLE, File.join(dir, "#{level}.json")) }
+
+      assert_raises(HskImporter::ImportError) { HskMigrator.call(dir: dir) }
+    end
+
+    assert Flashcard.exists?(card.id), "the old card must survive a failed preflight"
+    assert ReviewAttempt.exists?(attempt.id), "its review history must survive a failed preflight"
+  end
+
   test "a complete, valid dataset migrates: old cards removed, new cards imported" do
     old_card = flashcards(:hsk_one)
 
