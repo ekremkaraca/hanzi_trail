@@ -87,10 +87,16 @@ export default class extends Controller {
       return;
     }
 
-    // Digit keys are inert on buttons and checkboxes; only suppress them
-    // for text entry so rating with 1-4 still works right after clicking
-    // "Show answer" (focus stays on that button).
-    if (this.isTextEntry(event.target)) return;
+    // Leave modified digits to the browser/OS (Cmd+1, Alt+3, ...).
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+
+    // Digit keys are inert on buttons and links, so ignoring them while a
+    // control has focus avoids rating from unrelated UI. Keep the one case
+    // that matters: after "Show answer" focus stays on the toggle, and
+    // rating with 1-4 should work without moving focus first.
+    const focusedToggle =
+      this.hasToggleButtonTarget && event.target === this.toggleButtonTarget;
+    if (!focusedToggle && this.isInteractive(event.target)) return;
 
     if (!this.answerVisible) return;
 
@@ -110,18 +116,6 @@ export default class extends Controller {
     return (
       target.isContentEditable ||
       ["INPUT", "TEXTAREA", "SELECT", "BUTTON", "A"].includes(target.tagName)
-    );
-  }
-
-  isTextEntry(target) {
-    if (!(target instanceof HTMLElement)) return false;
-
-    if (target.isContentEditable) return true;
-    if (["TEXTAREA", "SELECT"].includes(target.tagName)) return true;
-
-    return (
-      target.tagName === "INPUT" &&
-      !["checkbox", "radio", "button", "submit"].includes(target.type)
     );
   }
 
