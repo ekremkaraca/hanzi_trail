@@ -21,6 +21,16 @@ module Flashcards
         assert_selector "input[type=submit][value='Filter']"
       end
 
+      test "story select offers every filter the shortcuts expose" do
+        render_inline(FilterBarComponent.new(params: {}))
+
+        %w[missing draft curated short].each do |value|
+          assert_selector "select[name='story_status'] option[value='#{value}']"
+        end
+        assert_selector "select[name='story_status'] option[value='short']",
+                        text: "Short stories"
+      end
+
       test "hsk options are derived from the data with learner-facing labels" do
         # Fixtures carry old-1 and new-3 -> two level options besides All.
         render_inline(FilterBarComponent.new(params: {}))
