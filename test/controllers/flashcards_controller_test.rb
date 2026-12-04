@@ -412,6 +412,15 @@ class FlashcardsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "index rejects an invalid UTF-8 byte in a filter with a 400" do
+    # ?query=%FF never reaches the controller: ActionDispatch raises
+    # BadRequest while parsing the query string, so the public page gets a
+    # 400 instead of a 500. Pinned here so a parser change cannot turn it
+    # back into a server error.
+    get flashcards_path, params: { query: "\xFF".b }
+    assert_response :bad_request
+  end
+
   test "index treats an array-valued filter as absent instead of 500ing" do
     get flashcards_path, params: { query: [ "a" ] }
     assert_response :success
