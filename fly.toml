@@ -28,6 +28,14 @@ console_command = '/rails/bin/rails console'
 #
 # That machine is managed outside fly.toml (fly deploy does not touch it).
 #
+# Story drafting is a batch job, never a web request. It speaks the
+# OpenAI-compatible chat-completions protocol, configured by env so the
+# provider/model stays an operator choice:
+#   STORY_PROVIDER_URL (default https://api.openai.com/v1/chat/completions)
+#   STORY_PROVIDER_MODEL (default gpt-4o-mini)
+#   STORY_PROVIDER_API_KEY (required for a real run)
+# Run DRY_RUN=1 first; drafts land in the Draft filter, never in Curated.
+#
 # Anonymous progress expires one hour after the last review; the same
 # scheduled shape drops those rows and their attempts. An hourly machine is
 # enough: the purge is a delete on two indexed columns.
