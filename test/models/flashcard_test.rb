@@ -488,6 +488,21 @@ class FlashcardTest < ActiveSupport::TestCase
     assert_includes other.reload.character_entries, entry
   end
 
+  # pgrust rejects DELETE ... WHERE id IN (SELECT ... LEFT JOIN ...), so the
+  # prune must stay a portable NOT IN subquery rather than where.missing.
+  test "orphan prune uses a portable NOT IN delete" do
+    card = Flashcard.create!(character: "鑫淼", pinyin: "xīnmiǎo", meaning: "prosperous")
+
+    deletes = capture_sql { card.destroy }.select do |sql|
+      sql.include?("DELETE FROM \"character_entries\"")
+    end
+    prune = deletes.find { |sql| sql.include?("flashcard_characters") }
+
+    assert prune, "expected a pruning DELETE, got:\n#{deletes.join("\n")}"
+    assert_match(/NOT IN/i, prune)
+    assert_no_match(/LEFT OUTER JOIN/i, prune)
+  end
+
   test "preload_character_links! hydrates once and serves checks in memory" do
     card = Flashcard.create!(character: "网络", pinyin: "wǎngluò", meaning: "network").reload
 

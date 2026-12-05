@@ -21,5 +21,20 @@ module ActiveSupport
     fixtures :all
 
     # Add more helper methods to be used by all tests here...
+
+    # Records every SQL statement executed in the block. Used to guard
+    # statements whose shape matters to non-Postgres engines (pgrust).
+    def capture_sql
+      queries = []
+      subscriber = ActiveSupport::Notifications.subscribe("sql.active_record") do |*, payload|
+        queries << payload[:sql] unless payload[:cached] || payload[:name] == "SCHEMA"
+      end
+
+      yield
+
+      queries
+    ensure
+      ActiveSupport::Notifications.unsubscribe(subscriber)
+    end
   end
 end

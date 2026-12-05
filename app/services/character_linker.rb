@@ -36,16 +36,19 @@ class CharacterLinker
       end
 
       # Prune entries that lost all links during this relink. "No remaining
-      # links" is checked and deleted in ONE statement (where.missing +
+      # links" is checked and deleted in ONE statement (NOT IN subquery +
       # delete_all), so a concurrent relink cannot slip a new link between a
       # check and a cascading destroy — the old `entry.destroy if
       # entry.deletable?` could cascade-delete another card's fresh link.
-      # Mirrors Flashcard#prune_orphaned_character_entries.
+      # Avoids where.missing because its LEFT JOIN subquery is rejected by
+      # pgrust ("write target without a single producer chain"), and NOT IN
+      # is portable across engines. Mirrors
+      # Flashcard#prune_orphaned_character_entries.
       next if previously_linked.empty?
 
       CharacterEntry
         .where(id: previously_linked.map(&:id))
-        .where.missing(:flashcard_characters)
+        .where.not(id: FlashcardCharacter.select(:character_entry_id))
         .delete_all
     end
   end
