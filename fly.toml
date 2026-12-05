@@ -27,6 +27,20 @@ console_command = '/rails/bin/rails console'
 #     --app hanzitrail --region ams --schedule daily --restart no --vm-memory 256
 #
 # That machine is managed outside fly.toml (fly deploy does not touch it).
+#
+# Nightly database backups use the same one-shot scheduled-machine shape.
+# `db:backup` writes one pg_dump to R2 under `backups/` and prunes dumps
+# older than 30 days (BackupStorage::RETENTION):
+#
+#   fly machine run . ./bin/rails db:backup \
+#     --app hanzitrail --region ams --schedule daily --restart no --vm-memory 256
+#
+# Restore drill (run against a scratch Neon branch, never production):
+#
+#   aws s3 cp "s3://$R2_BUCKET/backups/<key>" - --endpoint-url "$R2_ENDPOINT" \
+#     | gunzip | pg_restore --no-owner --no-privileges -d "$SCRATCH_DATABASE_URL"
+#
+# Then compare `SELECT count(*)` for flashcards and review_attempts.
 [env]
   PORT = '8080'
 
