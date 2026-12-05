@@ -6,31 +6,26 @@ class StatsControllerTest < ActionDispatch::IntegrationTest
       # Pin the calendar days so the streak card can be asserted deterministically.
       ReviewAttempt.delete_all
 
-      ReviewAttempt.create!(
-        flashcard: flashcards(:network),
-        rating: "again",
-        reviewed_at: Time.current
-      )
-      ReviewAttempt.create!(
-        flashcard: flashcards(:network),
-        rating: "hard",
-        reviewed_at: 1.day.ago
-      )
-      ReviewAttempt.create!(
-        flashcard: flashcards(:algorithm),
-        rating: "good",
-        reviewed_at: 2.days.ago
-      )
-      ReviewAttempt.create!(
-        flashcard: flashcards(:algorithm),
-        rating: "hard",
-        reviewed_at: 90.minutes.ago
-      )
-      ReviewAttempt.create!(
-        flashcard: flashcards(:hsk_one),
-        rating: "again",
-        reviewed_at: 30.minutes.ago
-      )
+      ReviewAttempt.create!(user: users(:one),
+                            flashcard: flashcards(:network),
+                            rating: "again",
+                            reviewed_at: Time.current)
+      ReviewAttempt.create!(user: users(:one),
+                            flashcard: flashcards(:network),
+                            rating: "hard",
+                            reviewed_at: 1.day.ago)
+      ReviewAttempt.create!(user: users(:one),
+                            flashcard: flashcards(:algorithm),
+                            rating: "good",
+                            reviewed_at: 2.days.ago)
+      ReviewAttempt.create!(user: users(:one),
+                            flashcard: flashcards(:algorithm),
+                            rating: "hard",
+                            reviewed_at: 90.minutes.ago)
+      ReviewAttempt.create!(user: users(:one),
+                            flashcard: flashcards(:hsk_one),
+                            rating: "again",
+                            reviewed_at: 30.minutes.ago)
 
       get stats_url
     end
@@ -49,11 +44,10 @@ class StatsControllerTest < ActionDispatch::IntegrationTest
   test "shows recent activity" do
     card = flashcards(:network)
 
-    ReviewAttempt.create!(
-      flashcard: card,
-      rating: "good",
-      reviewed_at: Time.current
-    )
+    ReviewAttempt.create!(user: users(:one),
+                          flashcard: card,
+                          rating: "good",
+                          reviewed_at: Time.current)
 
     get stats_path
 
@@ -66,18 +60,16 @@ class StatsControllerTest < ActionDispatch::IntegrationTest
       ReviewAttempt.delete_all
 
       # An hour into this week's first calendar day counts...
-      ReviewAttempt.create!(
-        flashcard: flashcards(:network),
-        rating: "good",
-        reviewed_at: 6.days.ago.beginning_of_day + 1.hour
-      )
+      ReviewAttempt.create!(user: users(:one),
+                            flashcard: flashcards(:network),
+                            rating: "good",
+                            reviewed_at: 6.days.ago.beginning_of_day + 1.hour)
       # ...but the hour before it does not, even though a
       # rolling 7x24h window would still include it.
-      ReviewAttempt.create!(
-        flashcard: flashcards(:algorithm),
-        rating: "good",
-        reviewed_at: 6.days.ago.beginning_of_day - 1.hour
-      )
+      ReviewAttempt.create!(user: users(:one),
+                            flashcard: flashcards(:algorithm),
+                            rating: "good",
+                            reviewed_at: 6.days.ago.beginning_of_day - 1.hour)
 
       get stats_url
     end

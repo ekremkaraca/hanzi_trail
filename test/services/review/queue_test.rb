@@ -3,29 +3,32 @@ require "test_helper"
 module Review
   class QueueTest < ActiveSupport::TestCase
     setup do
+      @owner = users(:one)
       Flashcard.update_all(next_review_at: 1.day.from_now)
-      # The daily new-card budget reads today's attempts globally, so the
-      # fixture attempt on an unreviewed card would skew the cap assertions.
       ReviewAttempt.delete_all
+      CardProgress.delete_all
+      Flashcard.find_each do |card|
+        CardProgress.for_owner!(@owner, card).update_columns(next_review_at: 1.day.from_now)
+      end
     end
 
     test "next_card returns nil when no cards are due" do
-      queue = Review::Queue.new(filters: {})
+      queue = Review::Queue.new(filters: {}, owner: @owner)
 
       assert_nil queue.next_card
     end
 
     test "remaining_count returns zero when no cards are due" do
-      queue = Review::Queue.new(filters: {})
+      queue = Review::Queue.new(filters: {}, owner: @owner)
 
       assert_equal 0, queue.remaining_count
     end
 
     test "next_card returns a due flashcard" do
       due_card = flashcards(:network)
-      due_card.update!(next_review_at: 1.hour.ago)
+      make_due(due_card, at: 1.hour.ago)
 
-      queue = Review::Queue.new(filters: {})
+      queue = Review::Queue.new(filters: {}, owner: @owner)
 
       assert_equal due_card, queue.next_card
     end
@@ -34,20 +37,20 @@ module Review
       earlier_card = flashcards(:network)
       later_card = flashcards(:hsk_one)
 
-      earlier_card.update!(next_review_at: 2.hours.ago)
-      later_card.update!(next_review_at: 1.hour.ago)
+      make_due(earlier_card, at: 2.hours.ago)
+      make_due(later_card, at: 1.hour.ago)
 
-      queue = Review::Queue.new(filters: {})
+      queue = Review::Queue.new(filters: {}, owner: @owner)
 
       assert_equal earlier_card, queue.next_card
     end
 
     test "remaining_count counts only due cards" do
-      flashcards(:network).update!(next_review_at: 2.hours.ago)
-      flashcards(:hsk_one).update!(next_review_at: 1.hour.ago)
-      flashcards(:future_review).update!(next_review_at: 1.day.from_now)
+      make_due(flashcards(:network), at: 2.hours.ago)
+      make_due(flashcards(:hsk_one), at: 1.hour.ago)
+      make_due(flashcards(:future_review), at: 1.day.from_now)
 
-      queue = Review::Queue.new(filters: {})
+      queue = Review::Queue.new(filters: {}, owner: @owner)
 
       assert_equal 2, queue.remaining_count
     end
@@ -56,10 +59,12 @@ module Review
       hsk_card = flashcards(:hsk_one)
       curated_card = flashcards(:network)
 
-      hsk_card.update!(source: "hsk", next_review_at: 1.hour.ago)
-      curated_card.update!(source: "curated", next_review_at: 2.hours.ago)
+      hsk_card.update!(source: "hsk")
+      curated_card.update!(source: "curated")
+      make_due(hsk_card, at: 1.hour.ago)
+      make_due(curated_card, at: 2.hours.ago)
 
-      queue = Review::Queue.new(filters: { source: "hsk" })
+      queue = Review::Queue.new(filters: { source: "hsk" }, owner: @owner)
 
       assert_equal hsk_card, queue.next_card
       assert_equal 1, queue.remaining_count
@@ -69,10 +74,12 @@ module Review
       technical_card = flashcards(:network)
       other_card = flashcards(:hsk_one)
 
-      technical_card.update!(category: "technical", next_review_at: 1.hour.ago)
-      other_card.update!(category: "hsk", next_review_at: 2.hours.ago)
+      technical_card.update!(category: "technical")
+      other_card.update!(category: "hsk")
+      make_due(technical_card, at: 1.hour.ago)
+      make_due(other_card, at: 2.hours.ago)
 
-      queue = Review::Queue.new(filters: { category: "technical" })
+      queue = Review::Queue.new(filters: { category: "technical" }, owner: @owner)
 
       assert_equal technical_card, queue.next_card
       assert_equal 1, queue.remaining_count
@@ -82,17 +89,12 @@ module Review
       missing_story_card = flashcards(:hsk_one)
       curated_story_card = flashcards(:network)
 
-      missing_story_card.update!(
-        story_status: "missing",
-        next_review_at: 2.hours.ago
-      )
+      missing_story_card.update!(story_status: "missing")
+      curated_story_card.update!(story_status: "curated")
+      make_due(missing_story_card, at: 2.hours.ago)
+      make_due(curated_story_card, at: 1.hour.ago)
 
-      curated_story_card.update!(
-        story_status: "curated",
-        next_review_at: 1.hour.ago
-      )
-
-      queue = Review::Queue.new(filters: { story_status: "missing" })
+      queue = Review::Queue.new(filters: { story_status: "missing" }, owner: @owner)
 
       assert_equal missing_story_card, queue.next_card
       assert_equal 1, queue.remaining_count
@@ -102,19 +104,12 @@ module Review
       short_story_card = flashcards(:network)
       missing_story_card = flashcards(:hsk_one)
 
-      short_story_card.update!(
-        story: "short",
-        story_status: "curated",
-        next_review_at: 1.hour.ago
-      )
+      short_story_card.update!(story: "short", story_status: "curated")
+      missing_story_card.update!(story: "", story_status: "missing")
+      make_due(short_story_card, at: 1.hour.ago)
+      make_due(missing_story_card, at: 2.hours.ago)
 
-      missing_story_card.update!(
-        story: "",
-        story_status: "missing",
-        next_review_at: 2.hours.ago
-      )
-
-      queue = Review::Queue.new(filters: { story_status: "short" })
+      queue = Review::Queue.new(filters: { story_status: "short" }, owner: @owner)
 
       assert_equal short_story_card, queue.next_card
       assert_equal 1, queue.remaining_count
@@ -122,10 +117,10 @@ module Review
 
     test "the card and its count come from one bounded read" do
       %i[algorithm network hsk_one].each do |tag|
-        flashcards(tag).update!(next_review_at: 1.hour.ago)
+        make_due(flashcards(tag), at: 1.hour.ago)
       end
 
-      queue = Review::Queue.new(filters: {})
+      queue = Review::Queue.new(filters: {}, owner: @owner)
 
       reads = 0
       counter = ActiveSupport::Notifications.subscribe("sql.active_record") do |*, payload|
@@ -146,7 +141,7 @@ module Review
       new3 = Flashcard.create!(character: "软3", pinyin: "ruǎn", meaning: "soft", hsk_level: "new-3", source: "hsk", next_review_at: 1.hour.ago)
       other = flashcards(:hsk_one) # old-1
 
-      queue = Review::Queue.new(filters: { hsk_level: "new-3" })
+      queue = Review::Queue.new(filters: { hsk_level: "new-3" }, owner: @owner)
 
       assert_equal new3.character, queue.next_card.character
       assert_not_includes queue.scope.to_a, other
@@ -158,8 +153,8 @@ module Review
                           source: "hsk", hsk_level: "new-3", next_review_at: 1.minute.ago)
       end
 
-      filtered = Review::Queue.new(filters: { hsk_level: "new-3" })
-      unfiltered = Review::Queue.new(filters: {})
+      filtered = Review::Queue.new(filters: { hsk_level: "new-3" }, owner: @owner)
+      unfiltered = Review::Queue.new(filters: {}, owner: @owner)
 
       # Deliberate drilling wants every due word on demand...
       assert_equal cards.size, filtered.remaining_count
@@ -171,8 +166,8 @@ module Review
       # The cap bounds the rows a page view can load; the LIMIT is asserted
       # in the issued SQL rather than simulated with a tiny cap, since the
       # fixtures can never reach 500 cards.
-      flashcards(:algorithm).update!(next_review_at: 1.hour.ago)
-      queue = Review::Queue.new(filters: {})
+      make_due(flashcards(:algorithm), at: 1.hour.ago)
+      queue = Review::Queue.new(filters: {}, owner: @owner)
 
       sqls = []
       counter = ActiveSupport::Notifications.subscribe("sql.active_record") do |*, payload|
@@ -198,6 +193,12 @@ module Review
       assert sql, "no flashcards read carried LIMIT #{Review::Queue::DUE_READ_CAP}: #{sqls.inspect}"
       assert_includes sql, "LIMIT $"
       assert_not_includes sql, "COUNT(*)"
+    end
+
+    private
+
+    def make_due(card, at:)
+      CardProgress.for_owner!(@owner, card).update_columns(next_review_at: at)
     end
   end
 end
