@@ -1,6 +1,8 @@
 Rails.application.routes.draw do
   resource :session
   resource :registration, only: %i[new create]
+  resource :account, only: :destroy
+  get "privacy", to: "pages#privacy", as: :privacy
   resources :flashcards
 
   with_options only: :show do
