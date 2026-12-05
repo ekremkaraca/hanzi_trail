@@ -1,4 +1,6 @@
 class User < ApplicationRecord
+  ROLES = %w[learner curator].freeze
+
   has_secure_password
   has_many :sessions, dependent: :destroy
 
@@ -15,4 +17,14 @@ class User < ApplicationRecord
                             format: { with: URI::MailTo::EMAIL_REGEXP }
 
   normalizes :email_address, with: ->(e) { e.strip.downcase }
+
+  validates :role, inclusion: { in: ROLES }
+
+  def curator?
+    role == "curator"
+  end
+
+  def learner?
+    role == "learner"
+  end
 end

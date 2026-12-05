@@ -12,6 +12,6 @@ class ApplicationPolicy < ActionPolicy::Base
   #
   # Rule methods must stay public — no `private` section in policies.
   def manage?
-    user.present?
+    user&.curator?
   end
 end
