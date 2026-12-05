@@ -1,0 +1,35 @@
+<% content_for :title, "Create account" %>
+<div class="session-page">
+  <article class="panel-card session-card">
+    <h1 class="fs-4 mb-3">Create account</h1>
+    <p class="text-soft mb-4">
+      Keep your progress and see your stats. Your reviews are saved to your account.
+    </p>
+
+    <%= form_with model: @user, url: registration_path, class: "pure-form pure-form-stacked session-form" do |form| %>
+      <% if @user.errors.any? %>
+        <div class="notice notice--danger" role="alert">
+          <ul class="mb-0">
+            <% @user.errors.full_messages.each do |message| %>
+              <li><%= message %></li>
+            <% end %>
+          </ul>
+        </div>
+      <% end %>
+
+      <label class="field">
+        Email
+        <%= form.email_field :email_address, required: true, autofocus: true, autocomplete: "username", placeholder: "you@example.com" %>
+      </label>
+      <label class="field">
+        Password
+        <%= form.password_field :password, required: true, autocomplete: "new-password", placeholder: "At least 10 characters", minlength: 10, maxlength: 72 %>
+      </label>
+      <%= form.submit "Create account", class: "btn btn--primary btn--block" %>
+    <% end %>
+
+    <p class="text-soft mt-3 mb-0">
+      Already have an account? <%= link_to "Sign in", new_session_path %>.
+    </p>
+  </article>
+</div>
