@@ -1,4 +1,5 @@
 one:
   flashcard: network
+  user: one
   rating: good
   reviewed_at: <%= 1.minute.ago %>

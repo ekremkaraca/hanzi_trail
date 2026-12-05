@@ -17,11 +17,10 @@ class StreakCalculatorTest < ActiveSupport::TestCase
       # Remove seeded attempts so only this review contributes to the streak.
       ReviewAttempt.delete_all
 
-      ReviewAttempt.create!(
-        flashcard: flashcards(:network),
-        rating: "good",
-        reviewed_at: Time.current
-      )
+      ReviewAttempt.create!(user: users(:one),
+                            flashcard: flashcards(:network),
+                            rating: "good",
+                            reviewed_at: Time.current)
 
       assert_equal 1, StreakCalculator.call
     end
@@ -33,21 +32,18 @@ class StreakCalculatorTest < ActiveSupport::TestCase
       # Start from a clean review table so the streak is entirely self-contained.
       ReviewAttempt.delete_all
 
-      ReviewAttempt.create!(
-        flashcard: flashcards(:network),
-        rating: "good",
-        reviewed_at: Time.current
-      )
-      ReviewAttempt.create!(
-        flashcard: flashcards(:network),
-        rating: "good",
-        reviewed_at: 1.day.ago
-      )
-      ReviewAttempt.create!(
-        flashcard: flashcards(:network),
-        rating: "good",
-        reviewed_at: 2.days.ago
-      )
+      ReviewAttempt.create!(user: users(:one),
+                            flashcard: flashcards(:network),
+                            rating: "good",
+                            reviewed_at: Time.current)
+      ReviewAttempt.create!(user: users(:one),
+                            flashcard: flashcards(:network),
+                            rating: "good",
+                            reviewed_at: 1.day.ago)
+      ReviewAttempt.create!(user: users(:one),
+                            flashcard: flashcards(:network),
+                            rating: "good",
+                            reviewed_at: 2.days.ago)
 
       assert_equal 3, StreakCalculator.call
     end
@@ -58,11 +54,10 @@ class StreakCalculatorTest < ActiveSupport::TestCase
     travel_to Time.zone.local(2026, 10, 11, 0, 30, 0) do
       ReviewAttempt.delete_all
 
-      ReviewAttempt.create!(
-        flashcard: flashcards(:network),
-        rating: "good",
-        reviewed_at: Time.current
-      )
+      ReviewAttempt.create!(user: users(:one),
+                            flashcard: flashcards(:network),
+                            rating: "good",
+                            reviewed_at: Time.current)
 
       assert_equal 1, StreakCalculator.call
     end
@@ -77,11 +72,11 @@ class StreakCalculatorTest < ActiveSupport::TestCase
       card = flashcards(:network)
       window = StreakCalculator::WINDOW_DAYS
 
-      ReviewAttempt.create!(flashcard: card, rating: "good", reviewed_at: Time.current)
+      ReviewAttempt.create!(user: users(:one), flashcard: card, rating: "good", reviewed_at: Time.current)
       # Day -368: two days outside the window (whose boundary is
       # beginning_of_day on -366), separated by a gap on -367, so it can
       # never join the walk even before the bound applies.
-      ReviewAttempt.create!(flashcard: card, rating: "good", reviewed_at: (window + 2).days.ago)
+      ReviewAttempt.create!(user: users(:one), flashcard: card, rating: "good", reviewed_at: (window + 2).days.ago)
 
       assert_equal 1, StreakCalculator.call
 
@@ -92,9 +87,9 @@ class StreakCalculatorTest < ActiveSupport::TestCase
       ReviewAttempt.delete_all
       (0..window).each do |offset|
         # Day -window (the first day the window plucks) through today.
-        ReviewAttempt.create!(flashcard: card, rating: "good", reviewed_at: offset.days.ago.end_of_day)
+        ReviewAttempt.create!(user: users(:one), flashcard: card, rating: "good", reviewed_at: offset.days.ago.end_of_day)
       end
-      ReviewAttempt.create!(flashcard: card, rating: "good", reviewed_at: (window + 1).days.ago)
+      ReviewAttempt.create!(user: users(:one), flashcard: card, rating: "good", reviewed_at: (window + 1).days.ago)
 
       assert_equal window + 1, StreakCalculator.call
     end

@@ -13,10 +13,10 @@ class ReviewVelocityTest < ActiveSupport::TestCase
     card = flashcards(:network)
 
     2.times do
-      ReviewAttempt.create!(flashcard: card, rating: "good", reviewed_at: Time.current)
+      ReviewAttempt.create!(user: users(:one), flashcard: card, rating: "good", reviewed_at: Time.current)
     end
 
-    ReviewAttempt.create!(flashcard: card, rating: "hard", reviewed_at: 1.day.ago)
+    ReviewAttempt.create!(user: users(:one), flashcard: card, rating: "hard", reviewed_at: 1.day.ago)
 
     assert_equal 1.5, ReviewVelocity.call
   end
@@ -28,8 +28,8 @@ class ReviewVelocityTest < ActiveSupport::TestCase
       ReviewAttempt.delete_all
       card = flashcards(:network)
 
-      ReviewAttempt.create!(flashcard: card, rating: "good", reviewed_at: Time.current)
-      ReviewAttempt.create!(flashcard: card, rating: "good", reviewed_at: 3.hours.from_now)
+      ReviewAttempt.create!(user: users(:one), flashcard: card, rating: "good", reviewed_at: Time.current)
+      ReviewAttempt.create!(user: users(:one), flashcard: card, rating: "good", reviewed_at: 3.hours.from_now)
 
       assert_equal 2.0, ReviewVelocity.call
     end
@@ -42,10 +42,10 @@ class ReviewVelocityTest < ActiveSupport::TestCase
       ReviewAttempt.delete_all
       card = flashcards(:network)
 
-      2.times { ReviewAttempt.create!(flashcard: card, rating: "good", reviewed_at: Time.current) }
+      2.times { ReviewAttempt.create!(user: users(:one), flashcard: card, rating: "good", reviewed_at: Time.current) }
       # Outside the 366-day window: without the bound this day would add
       # one to dates.size and two to the total, changing 2.0 to 1.6.
-      2.times { ReviewAttempt.create!(flashcard: card, rating: "good", reviewed_at: (StreakCalculator::WINDOW_DAYS + 1).days.ago) }
+      2.times { ReviewAttempt.create!(user: users(:one), flashcard: card, rating: "good", reviewed_at: (StreakCalculator::WINDOW_DAYS + 1).days.ago) }
 
       assert_equal 2.0, ReviewVelocity.call
     end

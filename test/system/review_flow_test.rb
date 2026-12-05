@@ -23,7 +23,10 @@ class ReviewFlowTest < ApplicationSystemTestCase
     assert_selector "[data-review-target='character']", text: "我"
     assert_no_selector "[data-review-target='character']", text: "网"
     assert_current_path review_path
-    assert_equal 1, flashcards(:network).reload.review_count
-    assert ReviewAttempt.exists?(flashcard: flashcards(:network), rating: "good")
+    progress = CardProgress.find_by!(flashcard: flashcards(:network))
+    assert_equal 1, progress.review_count
+    assert progress.visitor_id.present?
+    assert ReviewAttempt.exists?(flashcard: flashcards(:network), rating: "good",
+                                 visitor_id: progress.visitor_id)
   end
 end

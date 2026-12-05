@@ -6,24 +6,21 @@ class DifficultCardsTest < ActiveSupport::TestCase
       ReviewAttempt.delete_all
 
       3.times do
-        ReviewAttempt.create!(
-          flashcard: flashcards(:network),
-          rating: "again",
-          reviewed_at: Time.current
-        )
+        ReviewAttempt.create!(user: users(:one),
+                              flashcard: flashcards(:network),
+                              rating: "again",
+                              reviewed_at: Time.current)
       end
 
-      ReviewAttempt.create!(
-        flashcard: flashcards(:algorithm),
-        rating: "hard",
-        reviewed_at: Time.current
-      )
+      ReviewAttempt.create!(user: users(:one),
+                            flashcard: flashcards(:algorithm),
+                            rating: "hard",
+                            reviewed_at: Time.current)
 
-      ReviewAttempt.create!(
-        flashcard: flashcards(:hsk_one),
-        rating: "good",
-        reviewed_at: Time.current
-      )
+      ReviewAttempt.create!(user: users(:one),
+                            flashcard: flashcards(:hsk_one),
+                            rating: "good",
+                            reviewed_at: Time.current)
 
       cards = DifficultCards.call(limit: 10).to_a
 
@@ -37,19 +34,17 @@ class DifficultCardsTest < ActiveSupport::TestCase
     freeze_time do
       ReviewAttempt.delete_all
 
-      ReviewAttempt.create!(
-        flashcard: flashcards(:network),
-        rating: "again",
-        reviewed_at: Time.current
-      )
+      ReviewAttempt.create!(user: users(:one),
+                            flashcard: flashcards(:network),
+                            rating: "again",
+                            reviewed_at: Time.current)
 
       # This struggle is older than the window, so
       # the card is no longer counted as difficult.
-      ReviewAttempt.create!(
-        flashcard: flashcards(:algorithm),
-        rating: "hard",
-        reviewed_at: 91.days.ago
-      )
+      ReviewAttempt.create!(user: users(:one),
+                            flashcard: flashcards(:algorithm),
+                            rating: "hard",
+                            reviewed_at: 91.days.ago)
 
       cards = DifficultCards.call(limit: 10).to_a
 
@@ -65,7 +60,7 @@ class DifficultCardsTest < ActiveSupport::TestCase
       # Three cards tied at one difficult review each; the result must be
       # deterministic (by character) across repeated queries.
       [ flashcards(:hsk_two), flashcards(:hsk_one), flashcards(:algorithm) ].each do |card|
-        ReviewAttempt.create!(flashcard: card, rating: "again", reviewed_at: Time.current)
+        ReviewAttempt.create!(user: users(:one), flashcard: card, rating: "again", reviewed_at: Time.current)
       end
 
       # Codepoint order of 你(4F60) 我(6211) 算(7B97).
