@@ -19,6 +19,17 @@ class FlashcardPolicyTest < ActiveSupport::TestCase
     end
   end
 
+  test "learners can read but not write" do
+    learner = users(:two)
+
+    assert permitted?(:index?, user: learner)
+    assert permitted?(:show?, @flashcard, user: learner)
+    %i[create? update? destroy?].each do |rule|
+      assert_not permitted?(rule, @flashcard, user: learner),
+                 "expected #{rule} to be denied for learners"
+    end
+  end
+
   test "curators can do everything" do
     %i[index? show? create? update? destroy?].each do |rule|
       assert permitted?(rule, @flashcard, user: @user),

@@ -13,7 +13,7 @@ namespace :users do
       $stdin.noecho(&:gets).to_s.chomp.tap { puts }
     end
 
-    user = User.new(email_address: email, password: password)
+    user = User.new(email_address: email, password: password, role: "curator")
 
     if user.save
       puts "Created curator account #{user.email_address}"
