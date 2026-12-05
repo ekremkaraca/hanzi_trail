@@ -12,7 +12,7 @@ class HskMigratorTest < ActiveSupport::TestCase
 
   test "a missing replacement file aborts before deleting old cards" do
     card = flashcards(:hsk_one) # an old-1 HSK card
-    attempt = card.review_attempts.create!(rating: "good")
+    attempt = card.review_attempts.create!(rating: "good", user: users(:one))
 
     Dir.mktmpdir do |dir|
       # Only four of the five required files are present.
@@ -27,7 +27,7 @@ class HskMigratorTest < ActiveSupport::TestCase
 
   test "a malformed replacement file aborts before deleting old cards" do
     card = flashcards(:hsk_one)
-    attempt = card.review_attempts.create!(rating: "good")
+    attempt = card.review_attempts.create!(rating: "good", user: users(:one))
 
     Dir.mktmpdir do |dir|
       FileUtils.cp(MALFORMED, File.join(dir, "1.json"))
@@ -46,7 +46,7 @@ class HskMigratorTest < ActiveSupport::TestCase
   # deck.
   test "a shape-invalid entry aborts before deleting old cards" do
     card = flashcards(:hsk_one)
-    attempt = card.review_attempts.create!(rating: "good")
+    attempt = card.review_attempts.create!(rating: "good", user: users(:one))
 
     Dir.mktmpdir do |dir|
       File.write(File.join(dir, "1.json"), [

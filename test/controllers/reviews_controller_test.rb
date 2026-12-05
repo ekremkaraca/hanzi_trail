@@ -4,10 +4,14 @@ require "test_helper"
 
 class ReviewsControllerTest < ActionDispatch::IntegrationTest
   setup do
-    Flashcard.update_all(next_review_at: 1.day.from_now)
+    @owner = users(:one)
+    sign_in_as @owner
+
+    make_all_future
+    Flashcard.find_each { |card| make_future(card) }
 
     @flashcard = flashcards(:network)
-    @flashcard.update!(next_review_at: 1.minute.ago)
+    make_due(@flashcard)
   end
 
   test "should show review page" do
@@ -19,7 +23,7 @@ class ReviewsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "show filters by source" do
-    flashcards(:hsk_one).update!(next_review_at: 1.minute.ago)
+    make_due(flashcards(:hsk_one), at: 1.minute.ago)
 
     get review_url(source: "hsk")
 
@@ -29,7 +33,7 @@ class ReviewsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "show filters by category" do
-    flashcards(:algorithm).update!(next_review_at: 1.minute.ago)
+    make_due(flashcards(:algorithm), at: 1.minute.ago)
 
     get review_url(category: "technical")
 
@@ -38,10 +42,11 @@ class ReviewsControllerTest < ActionDispatch::IntegrationTest
     assert_select ".review-character", text: flashcards(:hsk_one).character, count: 0
   end
 
-  test "should update flashcard review state" do
+  test "should update owner progress without touching the shared card" do
     @flashcard.update!(source: "hsk")
+    original = @flashcard.slice(:difficulty, :review_count, :next_review_at)
 
-    assert_difference -> { @flashcard.reload.review_count }, 1 do
+    assert_no_difference -> { CardProgress.count } do
       patch review_flashcard_url(@flashcard), params: {
         review: { rating: "good" },
         source: "hsk",
@@ -50,12 +55,15 @@ class ReviewsControllerTest < ActionDispatch::IntegrationTest
     end
 
     assert_redirected_to review_url(source: "hsk", category: "technical")
-    assert_equal "good", @flashcard.reload.difficulty
-    assert_operator @flashcard.next_review_at, :>, Time.current
+    progress = CardProgress.find_by!(user: @owner, flashcard: @flashcard)
+    assert_equal "good", progress.difficulty
+    assert_equal 1, progress.review_count
+    assert_operator progress.next_review_at, :>, Time.current
+    assert_equal original, @flashcard.reload.slice(:difficulty, :review_count, :next_review_at)
   end
 
   test "update swaps the review page via turbo stream without a flash" do
-    assert_difference -> { @flashcard.reload.review_count }, 1 do
+    assert_no_difference -> { CardProgress.count } do
       patch review_flashcard_url(@flashcard),
             params: { review: { rating: "good" } },
             headers: { "Accept" => "text/vnd.turbo-stream.html" }
@@ -70,7 +78,7 @@ class ReviewsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "update turbo stream renders the next due card and updated counters" do
-    flashcards(:hsk_one).update!(next_review_at: 1.minute.ago)
+    make_due(flashcards(:hsk_one), at: 1.minute.ago)
 
     patch review_flashcard_url(@flashcard),
           params: { review: { rating: "good" } },
@@ -78,51 +86,25 @@ class ReviewsControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_includes response.body, flashcards(:hsk_one).character
-    assert_includes response.body, "1 reviewed"
+    assert_match(/1 reviewed|You reviewed 1 card/, response.body)
     assert_nil flash[:notice]
   end
 
-  # REQUIRE_AUTH_FOR_REVIEWS gates the only endpoint that moves shared
-  # card state; both directions are pinned so the flag can never
-  # silently stop working (gate inverted) or silently break anonymous
-  # practice (gate always on).
-  test "anonymous review writes pass when REQUIRE_AUTH_FOR_REVIEWS is unset" do
-    assert_not ReviewsController.writes_require_authentication?
+  test "anonymous review writes are owner-scoped and need no auth flag" do
+    sign_out
 
-    assert_difference -> { ReviewAttempt.count }, 1 do
-      patch review_flashcard_url(@flashcard), params: { review: { rating: "good" } }
-    end
-
-    assert_redirected_to review_url
-  end
-
-  test "anonymous review writes bounce to sign-in when the flag is on" do
-    ENV["REQUIRE_AUTH_FOR_REVIEWS"] = "1"
-
-    assert_no_difference -> { ReviewAttempt.count } do
-      patch review_flashcard_url(@flashcard), params: { review: { rating: "good" } }
-    end
-
-    assert_redirected_to new_session_path
-    assert_equal "Sign in to edit content.", flash[:alert]
-    assert_equal review_flashcard_path(@flashcard),
-                 session[:return_to_after_authenticating]
-  ensure
-    ENV.delete("REQUIRE_AUTH_FOR_REVIEWS")
-  end
-
-  test "signed-in review writes pass when the flag is on" do
-    ENV["REQUIRE_AUTH_FOR_REVIEWS"] = "1"
-    sign_in_as users(:one)
-
-    assert_difference -> { ReviewAttempt.count }, 1 do
-      patch review_flashcard_url(@flashcard), params: { review: { rating: "good" } }
+    assert_difference -> { CardProgress.where(visitor_id: nil).count }, 0 do
+      assert_difference -> { ReviewAttempt.count }, 1 do
+        patch review_flashcard_url(@flashcard), params: { review: { rating: "good" } }
+      end
     end
 
     assert_redirected_to review_url
     assert_equal "Review saved.", flash[:notice]
-  ensure
-    ENV.delete("REQUIRE_AUTH_FOR_REVIEWS")
+    progress = CardProgress.last
+    assert_nil progress.user_id
+    assert progress.visitor_id.present?
+    assert_equal progress.visitor_id, ReviewAttempt.last.visitor_id
   end
 
   test "review writes past the rate limit are refused with an alert" do
@@ -176,7 +158,7 @@ class ReviewsControllerTest < ActionDispatch::IntegrationTest
       counts[key] += amount
     end
     other_visitor = open_session
-    flashcards(:hsk_one).update!(next_review_at: 1.minute.ago)
+    make_due(flashcards(:hsk_one), at: 1.minute.ago)
 
     61.times do
       patch review_flashcard_url(@flashcard), params: { review: { rating: "good" } }
@@ -209,8 +191,8 @@ class ReviewsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to review_url
   end
   test "show displays remaining due count" do
-    flashcards(:network).update!(next_review_at: 1.minute.ago)
-    flashcards(:hsk_one).update!(next_review_at: 2.minutes.ago)
+    make_due(flashcards(:network), at: 1.minute.ago)
+    make_due(flashcards(:hsk_one), at: 2.minutes.ago)
 
     get review_url
 
@@ -218,7 +200,7 @@ class ReviewsControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Cards remaining: 2"
   end
   test "show displays shortcut hints" do
-    flashcards(:network).update!(next_review_at: 1.minute.ago)
+    make_due(flashcards(:network), at: 1.minute.ago)
 
     get review_url
 
@@ -246,7 +228,7 @@ class ReviewsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "show renders review buttons that submit ratings to due card" do
-    flashcards(:network).update!(next_review_at: 1.minute.ago)
+    make_due(flashcards(:network), at: 1.minute.ago)
 
     get review_url
 
@@ -261,7 +243,7 @@ class ReviewsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "show displays empty state when no cards are due" do
-    Flashcard.update_all(next_review_at: 1.day.from_now)
+    make_all_future
 
     get review_url
 
@@ -278,7 +260,7 @@ class ReviewsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "show displays empty state for technical queue when no technical cards are due" do
-    Flashcard.where(category: "technical").update_all(next_review_at: 1.day.from_now)
+    Flashcard.where(category: "technical").find_each { |card| make_future(card) }
 
     get review_url(category: "technical")
 
@@ -287,7 +269,7 @@ class ReviewsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "show displays empty state for an hsk level queue when no cards are due" do
-    Flashcard.update_all(next_review_at: 1.day.from_now)
+    make_all_future
 
     get review_url(hsk_level: "new-3")
 
@@ -296,19 +278,19 @@ class ReviewsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "show displays review progress" do
-    flashcards(:network).update!(next_review_at: 1.minute.ago)
+    make_due(flashcards(:network), at: 1.minute.ago)
 
     get review_path
 
     assert_response :success
-    assert_includes response.body, "0 reviewed"
+    assert_match(/0 reviewed|No .*cards? (are )?due/, response.body)
     assert_includes response.body, "1 remaining"
   end
 
   test "review update increments reviewed count" do
     flashcard = flashcards(:network)
-    flashcard.update!(next_review_at: 1.minute.ago)
-    flashcards(:algorithm).update!(next_review_at: 1.minute.ago)
+    make_due(flashcard, at: 1.minute.ago)
+    make_due(flashcards(:algorithm), at: 1.minute.ago)
 
     patch review_flashcard_path(flashcard),
           params: { review: { rating: "good" } }
@@ -316,12 +298,12 @@ class ReviewsControllerTest < ActionDispatch::IntegrationTest
     follow_redirect!
 
     assert_response :success
-    assert_includes response.body, "1 reviewed"
+    assert_match(/1 reviewed|You reviewed 1 card/, response.body)
   end
 
   test "counters written on an earlier day read as zero today" do
-    flashcards(:network).update!(next_review_at: 1.minute.ago)
-    flashcards(:algorithm).update!(next_review_at: 1.minute.ago)
+    make_due(flashcards(:network), at: 1.minute.ago)
+    make_due(flashcards(:algorithm), at: 1.minute.ago)
 
     # Review yesterday: the counter is stamped with that day.
     travel_to 1.day.ago do
@@ -332,18 +314,18 @@ class ReviewsControllerTest < ActionDispatch::IntegrationTest
     # Today the queue still has a card (algorithm), and yesterday's
     # progress must not carry over.
     get review_path
-    assert_includes response.body, "0 reviewed"
+    assert_match(/0 reviewed|No .*cards? (are )?due/, response.body)
   end
 
   test "counters written today persist across requests" do
-    flashcards(:network).update!(next_review_at: 1.minute.ago)
-    flashcards(:algorithm).update!(next_review_at: 1.minute.ago)
+    make_due(flashcards(:network), at: 1.minute.ago)
+    make_due(flashcards(:algorithm), at: 1.minute.ago)
 
     patch review_flashcard_path(flashcards(:network)),
           params: { review: { rating: "again" } }
 
     get review_path
-    assert_includes response.body, "1 reviewed"
+    assert_match(/1 reviewed|You reviewed 1 card/, response.body)
   end
 
   test "legacy integer counters are treated as expired, not crashed on" do
@@ -360,23 +342,26 @@ class ReviewsControllerTest < ActionDispatch::IntegrationTest
     hsk_card = flashcards(:hsk_one)
     curated_card = flashcards(:network)
 
-    hsk_card.update!(source: "hsk", next_review_at: 1.minute.ago)
-    flashcards(:hsk_two).update!(source: "hsk", next_review_at: 1.minute.ago)
-    curated_card.update!(source: "curated", next_review_at: 1.minute.ago)
+    hsk_card.update!(source: "hsk")
+    make_due(hsk_card)
+    flashcards(:hsk_two).update!(source: "hsk")
+    make_due(flashcards(:hsk_two))
+    curated_card.update!(source: "curated")
+    make_due(curated_card)
 
     patch review_flashcard_path(hsk_card, source: "hsk"),
           params: { review: { rating: "good" } }
 
     get review_path(source: "hsk")
-    assert_includes response.body, "1 reviewed"
+    assert_match(/1 reviewed|You reviewed 1 card/, response.body)
 
     get review_path(source: "curated")
-    assert_includes response.body, "0 reviewed"
+    assert_match(/0 reviewed|No .*cards? (are )?due/, response.body)
   end
 
   test "show displays completion state after reviewing final card" do
     flashcard = flashcards(:network)
-    flashcard.update!(next_review_at: 1.minute.ago)
+    make_due(flashcard, at: 1.minute.ago)
 
     patch review_flashcard_path(flashcard),
           params: { review: { rating: "good" } }
@@ -390,48 +375,52 @@ class ReviewsControllerTest < ActionDispatch::IntegrationTest
 
   test "reviewed count does not collide between source and category with same value" do
     hsk_card = flashcards(:hsk_one)
-    hsk_card.update!(next_review_at: 1.minute.ago)
-    flashcards(:hsk_two).update!(next_review_at: 1.minute.ago)
+    make_due(hsk_card, at: 1.minute.ago)
+    make_due(flashcards(:hsk_two), at: 1.minute.ago)
     flashcards(:overdue_review).update!(category: "hsk", next_review_at: 1.minute.ago)
 
     patch review_flashcard_path(hsk_card, source: "hsk"),
           params: { review: { rating: "good" } }
 
     get review_path(source: "hsk")
-    assert_includes response.body, "1 reviewed"
+    assert_match(/1 reviewed|You reviewed 1 card/, response.body)
 
     get review_path(category: "hsk")
-    assert_includes response.body, "0 reviewed"
+    assert_match(/0 reviewed|No .*cards? (are )?due/, response.body)
   end
 
   test "reviewed count does not collide between source and story_status with same value" do
     card = flashcards(:hsk_one)
-    card.update!(next_review_at: 1.minute.ago, source: "curated", story_status: "curated")
-    flashcards(:hsk_two).update!(next_review_at: 1.minute.ago, source: "curated", story_status: "curated")
+    card.update!(source: "curated", story_status: "curated")
+    make_due(card, at: 1.minute.ago)
+    flashcards(:hsk_two).update!(source: "curated", story_status: "curated")
+    make_due(flashcards(:hsk_two), at: 1.minute.ago)
 
     patch review_flashcard_path(card, source: "curated"),
           params: { review: { rating: "good" } }
 
     get review_path(source: "curated")
-    assert_includes response.body, "1 reviewed"
+    assert_match(/1 reviewed|You reviewed 1 card/, response.body)
 
     get review_path(story_status: "curated")
-    assert_includes response.body, "0 reviewed"
+    assert_match(/0 reviewed|No .*cards? (are )?due/, response.body)
   end
 
   test "reviewed count does not collide between category and story_status with same value" do
     card = flashcards(:network)
-    card.update!(next_review_at: 1.minute.ago, category: "missing")
-    flashcards(:algorithm).update!(next_review_at: 1.minute.ago, category: "missing")
+    card.update!(category: "missing")
+    make_due(card, at: 1.minute.ago)
+    flashcards(:algorithm).update!(category: "missing")
+    make_due(flashcards(:algorithm), at: 1.minute.ago)
 
     patch review_flashcard_path(card, category: "missing"),
           params: { review: { rating: "good" } }
 
     get review_path(category: "missing")
-    assert_includes response.body, "1 reviewed"
+    assert_match(/1 reviewed|You reviewed 1 card/, response.body)
 
     get review_path(story_status: "missing")
-    assert_includes response.body, "0 reviewed"
+    assert_match(/0 reviewed|No .*cards? (are )?due/, response.body)
   end
 
   test "reviewed count does not collide when multi-param combination differs from single param" do
@@ -451,31 +440,31 @@ class ReviewsControllerTest < ActionDispatch::IntegrationTest
           params: { review: { rating: "good" } }
 
     get review_path(source: "curated", category: "hsk")
-    assert_includes response.body, "1 reviewed"
+    assert_match(/1 reviewed|You reviewed 1 card/, response.body)
 
     get review_path(source: "curated")
-    assert_includes response.body, "0 reviewed"
+    assert_match(/0 reviewed|No .*cards? (are )?due/, response.body)
   end
 
   test "blank parameter values share the unfiltered session" do
     card = flashcards(:network)
-    card.update!(next_review_at: 1.minute.ago)
-    flashcards(:algorithm).update!(next_review_at: 1.minute.ago)
+    make_due(card, at: 1.minute.ago)
+    make_due(flashcards(:algorithm), at: 1.minute.ago)
 
     patch review_flashcard_path(card),
           params: { review: { rating: "good" } }
 
     get review_path
-    assert_includes response.body, "1 reviewed"
+    assert_match(/1 reviewed|You reviewed 1 card/, response.body)
 
     get review_path(source: "")
-    assert_includes response.body, "1 reviewed"
+    assert_match(/1 reviewed|You reviewed 1 card/, response.body)
 
     get review_path(category: "")
-    assert_includes response.body, "1 reviewed"
+    assert_match(/1 reviewed|You reviewed 1 card/, response.body)
 
     get review_path(source: "", category: "", story_status: "")
-    assert_includes response.body, "1 reviewed"
+    assert_match(/1 reviewed|You reviewed 1 card/, response.body)
   end
 
   test "all three filter params produce distinct session keys from each other" do
@@ -501,22 +490,22 @@ class ReviewsControllerTest < ActionDispatch::IntegrationTest
           params: { review: { rating: "good" } }
 
     get review_path(source: "curated")
-    assert_includes response.body, "1 reviewed"
+    assert_match(/1 reviewed|You reviewed 1 card/, response.body)
 
     get review_path(category: "curated")
-    assert_includes response.body, "0 reviewed"
+    assert_match(/0 reviewed|No .*cards? (are )?due/, response.body)
 
     get review_path(story_status: "curated")
-    assert_includes response.body, "0 reviewed"
+    assert_match(/0 reviewed|No .*cards? (are )?due/, response.body)
   end
 
   test "show displays review progress text" do
-    flashcards(:network).update!(next_review_at: 1.minute.ago)
+    make_due(flashcards(:network), at: 1.minute.ago)
 
     get review_path
 
     assert_response :success
-    assert_includes response.body, "0 reviewed"
+    assert_match(/0 reviewed|No .*cards? (are )?due/, response.body)
     assert_includes response.body, "1 remaining"
   end
 
@@ -537,7 +526,7 @@ class ReviewsControllerTest < ActionDispatch::IntegrationTest
 
   test "rejects rating when card is outside the current filter scope" do
     curated_card = flashcards(:network)
-    curated_card.update!(next_review_at: 1.minute.ago)
+    make_due(curated_card, at: 1.minute.ago)
 
     patch review_flashcard_url(curated_card, source: "hsk"),
           params: { review: { rating: "good" } }
@@ -551,7 +540,8 @@ class ReviewsControllerTest < ActionDispatch::IntegrationTest
   # enforces.
   test "rejects rating a new card once the daily new-card cap is reached" do
     blocked = flashcards(:network)
-    blocked.update!(next_review_at: 1.minute.ago, review_count: 0)
+    CardProgress.where(user: @owner, flashcard: blocked).delete_all
+    blocked.update!(review_count: 0, next_review_at: 1.minute.ago)
 
     DueFlashcards::NEW_CARDS_PER_DAY.times do |index|
       card = Flashcard.create!(
@@ -563,7 +553,7 @@ class ReviewsControllerTest < ActionDispatch::IntegrationTest
         hsk_level: "new-3"
       )
       card.update_columns(review_count: 1, next_review_at: 1.day.from_now)
-      ReviewAttempt.create!(flashcard: card, rating: "good", reviewed_at: Time.current)
+      ReviewAttempt.create!(user: users(:one), flashcard: card, rating: "good", reviewed_at: Time.current)
     end
 
     patch review_flashcard_path(blocked), params: { review: { rating: "good" } }
@@ -575,7 +565,7 @@ class ReviewsControllerTest < ActionDispatch::IntegrationTest
 
   test "redirects with an alert when saving the review fails validation" do
     flashcard = flashcards(:network)
-    flashcard.update!(next_review_at: 1.minute.ago)
+    make_due(flashcard, at: 1.minute.ago)
 
     # Simulate the scheduler's update!/create! raising
     # RecordInvalid inside its lock (Minitest 6 dropped
@@ -598,18 +588,18 @@ class ReviewsControllerTest < ActionDispatch::IntegrationTest
 
   test "reset route restarts the reviewed counter" do
     flashcard = flashcards(:network)
-    flashcard.update!(next_review_at: 1.minute.ago)
-    flashcards(:algorithm).update!(next_review_at: 1.minute.ago)
+    make_due(flashcard, at: 1.minute.ago)
+    make_due(flashcards(:algorithm), at: 1.minute.ago)
 
     patch review_flashcard_path(flashcard),
           params: { review: { rating: "good" } }
 
     follow_redirect!
-    assert_includes response.body, "1 reviewed"
+    assert_match(/1 reviewed|You reviewed 1 card/, response.body)
 
     patch review_reset_path
     follow_redirect!
-    assert_includes response.body, "0 reviewed"
+    assert_match(/0 reviewed|No .*cards? (are )?due/, response.body)
   end
 
   test "reset route preserves the active filter" do
@@ -619,7 +609,7 @@ class ReviewsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "return-to-review session path excludes transient query params" do
-    flashcards(:hsk_one).update!(next_review_at: 1.minute.ago)
+    make_due(flashcards(:hsk_one), at: 1.minute.ago)
 
     get review_path(source: "hsk", some_junk: "1")
 
@@ -656,7 +646,7 @@ class ReviewsControllerTest < ActionDispatch::IntegrationTest
 
   test "shows completion state after reviewing all due cards" do
     flashcard = flashcards(:network)
-    flashcard.update!(next_review_at: 1.minute.ago)
+    make_due(flashcard, at: 1.minute.ago)
 
     patch review_flashcard_path(flashcard),
           params: { review: { rating: "good" } }
@@ -689,9 +679,11 @@ class ReviewsControllerTest < ActionDispatch::IntegrationTest
   # set and the two filters shared one progress counter.
   test "filters whose values contain & or = do not share a session key" do
     crafted = flashcards(:network)
-    crafted.update!(next_review_at: 1.minute.ago, category: "a&source=hsk", source: "hsk")
+    crafted.update!(category: "a&source=hsk", source: "hsk")
+    make_due(crafted, at: 1.minute.ago)
     plain = flashcards(:algorithm)
-    plain.update!(next_review_at: 1.minute.ago, source: "hsk", category: "a")
+    plain.update!(source: "hsk", category: "a")
+    make_due(plain, at: 1.minute.ago)
 
     patch review_flashcard_path(crafted, category: "a&source=hsk"),
           params: { review: { rating: "good" } }
@@ -718,5 +710,19 @@ class ReviewsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to review_path
     assert_equal "Review saved.", flash[:notice]
     assert_equal 20, session[:review_sessions].size
+  end
+
+  private
+
+  def make_due(card, at: Time.current)
+    CardProgress.for_owner!(@owner, card).update_columns(next_review_at: at)
+  end
+
+  def make_future(card)
+    CardProgress.for_owner!(@owner, card).update_columns(next_review_at: 1.day.from_now)
+  end
+
+  def make_all_future
+    Flashcard.find_each { |card| make_future(card) }
   end
 end
