@@ -30,7 +30,9 @@
     >
       <%= nav_link("Cards",  flashcards_path) %>
       <%= nav_link("Review", review_path) %>
-      <%= nav_link("Stats",  stats_path) %>
+      <% if Current.user %>
+        <%= nav_link("Stats", stats_path) %>
+      <% end %>
 
       <% if Current.user %>
         <span class="hanzi-nav-user"><%= Current.user.email_address %></span>

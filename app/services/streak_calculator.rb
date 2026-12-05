@@ -15,12 +15,17 @@ class StreakCalculator
   # scanning all history. Bumping the constant moves the cap with it.
   WINDOW_DAYS = 366
 
-  def self.call
-    new.call
+  def self.call(owner:)
+    new(owner).call
+  end
+
+  def initialize(owner)
+    @owner = owner
   end
 
   def call
     active = ReviewAttempt
+             .for_owner(@owner)
              .where(reviewed_at: window_start..)
              .pluck(Arel.sql("DISTINCT (reviewed_at AT TIME ZONE 'UTC' AT TIME ZONE #{app_zone_sql})::date"))
              .to_set

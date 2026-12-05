@@ -6,10 +6,11 @@ class DifficultCards
   # should not stay pinned as "difficult".
   DIFFICULT_WINDOW = 90.days
 
-  def self.call(limit: 10)
+  def self.call(owner:, limit: 10)
     Flashcard
       .select("flashcards.*, COUNT(review_attempts.id) AS difficult_review_count")
       .joins(:review_attempts)
+      .merge(ReviewAttempt.for_owner(owner))
       .where(review_attempts: { rating: DIFFICULT_RATINGS })
       .where("review_attempts.reviewed_at > ?", DIFFICULT_WINDOW.ago)
       .group("flashcards.id")
