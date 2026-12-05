@@ -10,10 +10,35 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_12_172537) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_05_120100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
+
+  create_table "card_progresses", force: :cascade do |t|
+    t.bigint "flashcard_id", null: false
+    t.bigint "user_id"
+    t.string "visitor_id"
+    t.float "ease", default: 2.5, null: false
+    t.integer "success_streak", default: 0, null: false
+    t.integer "review_count", default: 0, null: false
+    t.string "difficulty", default: "new", null: false
+    t.datetime "next_review_at", null: false
+    t.datetime "last_reviewed_at"
+    t.datetime "expires_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["flashcard_id", "user_id"], name: "index_card_progresses_on_flashcard_and_user", unique: true, where: "(user_id IS NOT NULL)"
+    t.index ["flashcard_id", "visitor_id"], name: "index_card_progresses_on_flashcard_and_visitor", unique: true, where: "(visitor_id IS NOT NULL)"
+    t.index ["flashcard_id"], name: "index_card_progresses_on_flashcard_id"
+    t.index ["user_id"], name: "index_card_progresses_on_user_id"
+    t.index ["visitor_id", "expires_at"], name: "index_card_progresses_on_visitor_and_expires_at"
+    t.check_constraint "difficulty::text = ANY (ARRAY['new'::character varying, 'again'::character varying, 'hard'::character varying, 'good'::character varying, 'easy'::character varying]::text[])", name: "card_progresses_difficulty_check"
+    t.check_constraint "ease >= 1.3::double precision AND ease <= 2.5::double precision", name: "card_progresses_ease_range"
+    t.check_constraint "num_nonnulls(user_id, visitor_id) = 1", name: "card_progresses_owner_check"
+    t.check_constraint "review_count >= 0", name: "card_progresses_review_count_check"
+    t.check_constraint "success_streak >= 0", name: "card_progresses_success_streak_non_negative"
+  end
 
   create_table "character_entries", force: :cascade do |t|
     t.string "character", null: false
@@ -95,12 +120,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_12_172537) do
     t.string "rating", null: false
     t.datetime "reviewed_at", null: false
     t.datetime "updated_at", null: false
+    t.bigint "user_id"
+    t.string "visitor_id"
     t.index ["flashcard_id", "reviewed_at"], name: "index_review_attempts_on_flashcard_id_and_reviewed_at"
     t.index ["flashcard_id"], name: "index_review_attempts_on_flashcard_id"
     t.index ["rating"], name: "index_review_attempts_on_rating"
     t.index ["reviewed_at"], name: "index_review_attempts_on_reviewed_at"
+    t.index ["user_id", "reviewed_at"], name: "index_review_attempts_on_user_and_reviewed_at"
+    t.index ["user_id"], name: "index_review_attempts_on_user_id"
+    t.index ["visitor_id", "reviewed_at"], name: "index_review_attempts_on_visitor_and_reviewed_at"
     t.check_constraint "rating::text = ANY (ARRAY['again'::character varying::text, 'easy'::character varying::text, 'good'::character varying::text, 'hard'::character varying::text])", name: "review_attempts_rating_check"
   end
+
+  add_check_constraint "review_attempts", "num_nonnulls(user_id, visitor_id) = 1", name: "review_attempts_owner_check", validate: false
 
   create_table "sessions", force: :cascade do |t|
     t.bigint "user_id", null: false
@@ -263,9 +295,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_12_172537) do
     t.index ["email_address"], name: "index_users_on_email_address", unique: true
   end
 
+  add_foreign_key "card_progresses", "flashcards"
+  add_foreign_key "card_progresses", "users"
   add_foreign_key "flashcard_characters", "character_entries"
   add_foreign_key "flashcard_characters", "flashcards"
   add_foreign_key "review_attempts", "flashcards"
+  add_foreign_key "review_attempts", "users"
   add_foreign_key "sessions", "users"
   add_foreign_key "solid_queue_blocked_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_claimed_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
