@@ -1,6 +1,30 @@
 require "test_helper"
 
 class StatsControllerTest < ActionDispatch::IntegrationTest
+  setup { sign_in_as users(:one) }
+
+  test "guests are sent to sign in with the conversion message" do
+    sign_out
+
+    get stats_path
+
+    assert_redirected_to new_session_path
+    assert_equal "Sign up to keep your progress and track your stats.", flash[:alert]
+  end
+
+  test "only the signed-in account's attempts count" do
+    ReviewAttempt.delete_all
+    ReviewAttempt.create!(user: users(:one), flashcard: flashcards(:network), rating: "again",
+                          reviewed_at: Time.current)
+
+    sign_in_as users(:two)
+    get stats_path
+
+    assert_response :success
+    assert_select "#current-streak strong", text: "0"
+    assert_select "#recently-reviewed .stats-list-item", count: 0
+  end
+
   test "shows review stats" do
     freeze_time do
       # Pin the calendar days so the streak card can be asserted deterministically.
