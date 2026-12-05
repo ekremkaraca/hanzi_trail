@@ -15,33 +15,38 @@ module Review
     # so a minutes-level floor could never fire.
     INTERVAL_CAP = 180.days
 
-    attr_reader :flashcard, :rating
+    attr_reader :progress, :rating
 
-    def initialize(flashcard:, rating:)
-      @flashcard = flashcard
+    def initialize(progress:, rating:)
+      @progress = progress
       @rating = rating
     end
 
     def call
       raise ArgumentError, "Invalid rating" unless Flashcard::REVIEW_RATINGS.include?(rating)
 
-      flashcard.with_lock do
-        # Not-due check inside the lock prevents double-review races.
-        raise Flashcard::CardNotDueError unless flashcard.next_review_at <= Time.current
+      progress.with_lock do
+        # Not-due check inside the lock prevents double-review races. The
+        # schedule belongs to the owner, not the shared card.
+        raise CardProgress::CardNotDueError unless progress.next_review_at <= Time.current
 
         reviewed_at = Time.current
         state = next_state
 
-        flashcard.update!(
+        progress.update!(
+          expires_at: progress.visitor_id.present? ? CardProgress::VISITOR_TTL.from_now : nil,
           difficulty: rating,
           ease: state[:ease],
           success_streak: state[:streak],
-          review_count: flashcard.review_count + 1,
-          next_review_at: state[:next_review_at]
+          review_count: progress.review_count + 1,
+          next_review_at: state[:next_review_at],
+          last_reviewed_at: reviewed_at
         )
 
         # Audit row in the same transaction as the state change.
-        flashcard.review_attempts.create!(rating: rating, reviewed_at: reviewed_at)
+        progress.flashcard.review_attempts.create!(
+          progress.owner_attributes.merge(rating: rating, reviewed_at: reviewed_at)
+        )
       end
     end
 
@@ -51,7 +56,7 @@ module Review
     # first would make the first-ever Good jump to 7.5d instead of 3d.
     # The streak increment only affects the *next* interval.
     def next_state
-      new_ease = clamp_ease(flashcard.ease + EASE_DELTA.fetch(rating))
+      new_ease = clamp_ease(progress.ease + EASE_DELTA.fetch(rating))
       new_streak =
         case rating
         # A lapse restarts the curve. Keeping part of the streak (the old
@@ -63,8 +68,8 @@ module Review
         # Hard means growth *pauses* (ease penalty + division shrink
         # the interval), so pressing Hard repeatedly must shrink, not
         # compound.
-        when "hard" then flashcard.success_streak
-        else flashcard.success_streak + 1
+        when "hard" then progress.success_streak
+        else progress.success_streak + 1
         end
 
       { ease: new_ease, streak: new_streak, next_review_at: next_interval(new_ease).since(Time.current) }
@@ -74,7 +79,7 @@ module Review
       # Relearn is always the same minute, independent of the interval curve.
       return 1.minute if rating == "again"
 
-      raw = GOOD_BASE * (new_ease**flashcard.success_streak) * RATING_FACTOR.fetch(rating)
+      raw = GOOD_BASE * (new_ease**progress.success_streak) * RATING_FACTOR.fetch(rating)
       [ raw, INTERVAL_CAP ].min
     end
 

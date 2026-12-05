@@ -6,50 +6,80 @@ class DueFlashcards
   # are never capped - repetitions must not be starved.
   NEW_CARDS_PER_DAY = 20
 
-  def self.call(scope: Flashcard.all, new_cap: NEW_CARDS_PER_DAY)
-    new(scope, new_cap).call
+  def self.call(owner:, scope: Flashcard.all, new_cap: NEW_CARDS_PER_DAY)
+    new(scope, owner, new_cap).call
   end
 
-  def initialize(scope, new_cap)
+  def initialize(scope, owner, new_cap)
     @scope = scope
+    @owner = owner
     @new_cap = new_cap
   end
 
   def call
-    due = scope.due_for_review
+    due = due_scope
     return due if new_cap.nil?
 
-    # Reviewed cards pass freely; brand-new cards pass only within today's
-    # remaining budget, oldest-due first (due_for_review's ordering).
-    due.where(
-      "flashcards.review_count > 0 OR flashcards.id IN (:admitted_new_ids)",
-      admitted_new_ids: admitted_new_ids(due)
-    )
+    remaining = [ new_cap - introduced_today, 0 ].max
+    new_due = due.where(card_progresses: { id: nil })
+    admitted_ids = remaining.zero? ? [] : new_due.limit(remaining).pluck(:id)
+
+    # Cards with an active progress row are reviews, not introductions; only
+    # missing-progress rows compete for today's new-card budget.
+    due.where("card_progresses.id IS NOT NULL OR flashcards.id IN (?)", admitted_ids)
   end
 
   private
 
-  attr_reader :scope, :new_cap
+  attr_reader :scope, :owner, :new_cap
 
-  def admitted_new_ids(due)
-    remaining = [ new_cap - introduced_today, 0 ].max
-    return [] if remaining.zero?
-
-    due.where(review_count: 0).limit(remaining).pluck(:id)
+  # Due for THIS owner: no progress row (new card, subject to the cap) or an
+  # active row whose next_review_at has passed. Expired visitor rows are
+  # excluded from the join, so they read as missing and the card is new again.
+  def due_scope
+    scope
+      .joins(owner_join)
+      .where(<<~SQL.squish, now: Time.current)
+        card_progresses.id IS NULL
+        OR (
+          (card_progresses.expires_at IS NULL OR card_progresses.expires_at > :now)
+          AND card_progresses.next_review_at <= :now
+        )
+      SQL
+      .order(Arel.sql("COALESCE(card_progresses.next_review_at, flashcards.next_review_at)"), :id)
   end
 
-  # New cards introduced today = cards whose first-ever attempt happened in
-  # today's local window. Counting review_count == 1 was wrong: a second
-  # "again" today pushed the card to 2 and stopped it counting, so the cap
-  # leaked toward more new cards exactly when a learner was struggling.
-  # "No attempt before today" is independent of how many times the card was
-  # rated since, and it still excludes cards carried over from yesterday.
+  def owner_join
+    ActiveRecord::Base.sanitize_sql_array([
+                                            "LEFT JOIN card_progresses ON card_progresses.flashcard_id = flashcards.id " \
+                                            "AND card_progresses.#{owner_column} = ? " \
+                                            "AND (card_progresses.expires_at IS NULL OR card_progresses.expires_at > ?)",
+                                            owner_id,
+                                            Time.current
+                                          ])
+  end
+
+  def owner_column
+    owner.is_a?(User) ? "user_id" : "visitor_id"
+  end
+
+  def owner_id
+    owner.is_a?(User) ? owner.id : owner.to_s
+  end
+
+  # New cards introduced today for this owner = cards whose first-ever
+  # attempt by this owner happened in today's local window. Counting
+  # review_count == 1 was wrong: a second "again" today pushed the card to 2
+  # and stopped it counting, so the cap leaked toward more new cards exactly
+  # when a learner was struggling. "No attempt by this owner before today" is
+  # independent of how many times the card was rated since.
   def introduced_today
-    earlier_attempts = ReviewAttempt
+    attempts = ReviewAttempt.for_owner(owner)
+    earlier_attempts = attempts
                        .where(reviewed_at: ...Date.current.beginning_of_day)
                        .select(:flashcard_id)
 
-    ReviewAttempt
+    attempts
       .where(reviewed_at: Date.current.all_day)
       .where.not(flashcard_id: earlier_attempts)
       .distinct

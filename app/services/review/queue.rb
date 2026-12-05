@@ -7,10 +7,11 @@ module Review
     # whole table is far under it today).
     DUE_READ_CAP = 500
 
-    attr_reader :filters
+    attr_reader :filters, :owner
 
-    def initialize(filters:)
+    def initialize(filters:, owner:)
       @filters = filters
+      @owner = owner
     end
 
     def next_card
@@ -34,7 +35,7 @@ module Review
     # pacing. The write path resolves ids through this too, so a raw PATCH
     # cannot skip the daily cap.
     def due_scope
-      DueFlashcards.call(scope:, new_cap:)
+      DueFlashcards.call(scope:, owner:, new_cap:)
     end
 
     private

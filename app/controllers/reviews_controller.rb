@@ -1,25 +1,7 @@
 class ReviewsController < ApplicationController
+  include ProgressOwnership
+
   allow_unauthenticated_access
-
-  # Anonymous practice is the design, but review updates mutate shared
-  # card state (difficulty, review_count, next_review_at) under a public
-  # endpoint. When the deployment outgrows a trusted-visitor MVP, set
-  # REQUIRE_AUTH_FOR_REVIEWS=1 and only signed-in users can move those
-  # numbers; the queue, prefs, and reset stay anonymous because they
-  # touch no shared state.
-  #
-  # ENV is read per request, not at class-load: tests flip it without
-  # reloading the controller, and the flag takes effect on the next
-  # request after a fly secret change (no rebuild).
-  def self.writes_require_authentication?
-    ActiveModel::Type::Boolean.new.cast(ENV.fetch("REQUIRE_AUTH_FOR_REVIEWS", nil))
-  end
-
-  # Runs before rate_limit: with the flag on, an anonymous flood is
-  # bounced to sign-in (zero writes, zero limiter state) instead of
-  # burning 60/min of budget on actions that will never execute.
-  before_action :require_authentication,
-                if: -> { self.class.writes_require_authentication? }, only: :update
 
   # preferences and reset only touch the caller's own session and need
   # no limit; update appends a ReviewAttempt row and moves the shared
@@ -54,13 +36,17 @@ class ReviewsController < ApplicationController
     # Find through the queue's due scope: the same filters, due-date check,
     # and daily new-card cap the read path uses. A card id alone must not be
     # able to bypass the pacing by rating a card the queue would not offer.
-    queue = Review::Queue.new(filters: filter_params)
+    queue = Review::Queue.new(filters: filter_params, owner: progress_owner)
     flashcard_id = QueryParam.scalar(params.expect(:flashcard_id))
     flashcard = queue.due_scope.find(flashcard_id)
 
+    # Progress is owner-scoped: the same card can be due for one learner
+    # and not another. for_owner! seeds from the card on first touch.
+    progress = CardProgress.for_owner!(progress_owner, flashcard)
+
     # Scheduler owns the locked mutation and review-attempt side effect.
     Review::Scheduler.new(
-      flashcard: flashcard,
+      progress: progress,
       rating: rating
     ).call
 
@@ -73,7 +59,7 @@ class ReviewsController < ApplicationController
       format.turbo_stream { load_review_state }
       format.html { redirect_to review_path(filter_params), notice: "Review saved." }
     end
-  rescue Flashcard::CardNotDueError
+  rescue CardProgress::CardNotDueError
     redirect_to review_path(filter_params),
                 alert: "This card is not due for review."
   rescue ActiveRecord::RecordNotFound
@@ -106,18 +92,25 @@ class ReviewsController < ApplicationController
 
   # A RecordNotFound from the due scope has three distinct causes; keep the
   # alert specific so a capped new card is not reported as a filter miss.
+  def card_due_for_owner?(flashcard_id)
+    progress = CardProgress.find_by(flashcard_id: flashcard_id, **progress_owner_attributes)
+    return true if progress.nil?
+
+    progress.next_review_at <= Time.current && (progress.expires_at.nil? || progress.expires_at > Time.current)
+  end
+
   def review_unavailable_message(queue, flashcard_id)
     return "That card is not in the current review filter." unless queue.scope.exists?(id: flashcard_id)
-    return "This card is not due for review." unless Flashcard.due_for_review.exists?(id: flashcard_id)
+    return "Daily new-card limit reached. Pick an HSK level to drill more." if card_due_for_owner?(flashcard_id)
 
-    "Daily new-card limit reached. Pick an HSK level to drill more."
+    "This card is not due for review."
   end
 
   # Shared by show and the turbo_stream branch of update so both render
   # the exact same page state after a rating.
   def load_review_state
     # Queue owns filter-aware card selection; the controller only exposes view data.
-    @review_queue = Review::Queue.new(filters: filter_params)
+    @review_queue = Review::Queue.new(filters: filter_params, owner: progress_owner)
 
     @flashcard = @review_queue.next_card
     # One join+entry read for the current card; the answer tabs' visibility
@@ -129,7 +122,7 @@ class ReviewsController < ApplicationController
     @reviewed_count = reviewed_count
     @review_filter_params = filter_params
     @total_review_count = @reviewed_count + @remaining_due_count
-    @reviewed_today_count = ReviewAttempt.today.count
+    @reviewed_today_count = ReviewAttempt.today.for_owner(progress_owner).count
 
     # Preserve the active review URL for "back to review" links on card pages.
     # Built from filter_params only, so stray query keys can never leak into
@@ -150,12 +143,6 @@ class ReviewsController < ApplicationController
 
       raw["c"].to_i
     end
-  end
-
-  # Signed so a client cannot mint fresh identities to dodge the limiter;
-  # permanent so a returning visitor keeps one budget.
-  def review_visitor_id
-    cookies.permanent.signed[:review_visitor_id] ||= SecureRandom.uuid
   end
 
   def review_params
