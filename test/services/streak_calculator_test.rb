@@ -7,7 +7,7 @@ class StreakCalculatorTest < ActiveSupport::TestCase
       # Clear fixture attempts so this test measures the empty state directly.
       ReviewAttempt.delete_all
 
-      assert_equal 0, StreakCalculator.call
+      assert_equal 0, StreakCalculator.call(owner: users(:one))
     end
   end
 
@@ -22,7 +22,7 @@ class StreakCalculatorTest < ActiveSupport::TestCase
                             rating: "good",
                             reviewed_at: Time.current)
 
-      assert_equal 1, StreakCalculator.call
+      assert_equal 1, StreakCalculator.call(owner: users(:one))
     end
   end
 
@@ -45,7 +45,7 @@ class StreakCalculatorTest < ActiveSupport::TestCase
                             rating: "good",
                             reviewed_at: 2.days.ago)
 
-      assert_equal 3, StreakCalculator.call
+      assert_equal 3, StreakCalculator.call(owner: users(:one))
     end
   end
 
@@ -59,7 +59,7 @@ class StreakCalculatorTest < ActiveSupport::TestCase
                             rating: "good",
                             reviewed_at: Time.current)
 
-      assert_equal 1, StreakCalculator.call
+      assert_equal 1, StreakCalculator.call(owner: users(:one))
     end
   end
 
@@ -78,7 +78,7 @@ class StreakCalculatorTest < ActiveSupport::TestCase
       # never join the walk even before the bound applies.
       ReviewAttempt.create!(user: users(:one), flashcard: card, rating: "good", reviewed_at: (window + 2).days.ago)
 
-      assert_equal 1, StreakCalculator.call
+      assert_equal 1, StreakCalculator.call(owner: users(:one))
 
       # Continuous coverage of every pluckable local day (-366 through
       # today = WINDOW_DAYS + 1 calendar days). Day -367 falls outside
@@ -91,7 +91,7 @@ class StreakCalculatorTest < ActiveSupport::TestCase
       end
       ReviewAttempt.create!(user: users(:one), flashcard: card, rating: "good", reviewed_at: (window + 1).days.ago)
 
-      assert_equal window + 1, StreakCalculator.call
+      assert_equal window + 1, StreakCalculator.call(owner: users(:one))
     end
   end
 end

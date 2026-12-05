@@ -4,7 +4,7 @@ class ReviewVelocityTest < ActiveSupport::TestCase
   test "returns zero when there are no review attempts" do
     ReviewAttempt.delete_all
 
-    assert_equal 0, ReviewVelocity.call
+    assert_equal 0, ReviewVelocity.call(owner: users(:one))
   end
 
   test "calculates average reviews per active day" do
@@ -18,7 +18,7 @@ class ReviewVelocityTest < ActiveSupport::TestCase
 
     ReviewAttempt.create!(user: users(:one), flashcard: card, rating: "hard", reviewed_at: 1.day.ago)
 
-    assert_equal 1.5, ReviewVelocity.call
+    assert_equal 1.5, ReviewVelocity.call(owner: users(:one))
   end
 
   test "buckets attempts by local day when the UTC date differs" do
@@ -31,7 +31,7 @@ class ReviewVelocityTest < ActiveSupport::TestCase
       ReviewAttempt.create!(user: users(:one), flashcard: card, rating: "good", reviewed_at: Time.current)
       ReviewAttempt.create!(user: users(:one), flashcard: card, rating: "good", reviewed_at: 3.hours.from_now)
 
-      assert_equal 2.0, ReviewVelocity.call
+      assert_equal 2.0, ReviewVelocity.call(owner: users(:one))
     end
   end
 
@@ -47,7 +47,7 @@ class ReviewVelocityTest < ActiveSupport::TestCase
       # one to dates.size and two to the total, changing 2.0 to 1.6.
       2.times { ReviewAttempt.create!(user: users(:one), flashcard: card, rating: "good", reviewed_at: (StreakCalculator::WINDOW_DAYS + 1).days.ago) }
 
-      assert_equal 2.0, ReviewVelocity.call
+      assert_equal 2.0, ReviewVelocity.call(owner: users(:one))
     end
   end
 end

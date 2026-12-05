@@ -4,8 +4,12 @@ class ReviewVelocity
   # for both day-based metrics. Both sides of the ratio must share the
   # window: bounding only the distinct days while counting all history
   # would deflate the average as the table grows.
-  def self.call
-    new.call
+  def self.call(owner:)
+    new(owner).call
+  end
+
+  def initialize(owner)
+    @owner = owner
   end
 
   def call
@@ -37,7 +41,7 @@ class ReviewVelocity
   # Local-midnight window start (Rails zone, matching the bucketing),
   # shared by both sides of the ratio.
   def window
-    @window ||= ReviewAttempt.where(
+    @window ||= ReviewAttempt.for_owner(@owner).where(
       reviewed_at: StreakCalculator::WINDOW_DAYS.days.ago.beginning_of_day..
     )
   end
