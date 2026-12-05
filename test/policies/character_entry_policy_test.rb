@@ -15,6 +15,8 @@ class CharacterEntryPolicyTest < ActiveSupport::TestCase
     assert_not permitted?(:destroy?, user: nil)
     assert permitted?(:update?, user: users(:one))
     assert permitted?(:destroy?, user: users(:one))
+    assert_not permitted?(:update?, user: users(:two))
+    assert_not permitted?(:destroy?, user: users(:two))
   end
 
   private
