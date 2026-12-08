@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+message_file="${1:?commit message file required}"
+
+if grep -nE '^[Cc]o-[Aa]uthored-[Bb]y:.*<[^>]*>' "$message_file" >/dev/null; then
+  echo "commit-msg: Co-Authored-By trailers must not include an email address." >&2
+  echo "Use: Co-Authored-By: <agent name> (<model>)" >&2
+  exit 1
+fi
