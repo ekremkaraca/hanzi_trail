@@ -32,6 +32,9 @@ class BackupStorageTest < ActiveSupport::TestCase
     saved = %w[R2_BUCKET R2_ENDPOINT R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY]
             .index_with { |key| ENV.fetch(key, nil) }
     ENV["R2_BUCKET"] = "test-bucket"
+    ENV["R2_ENDPOINT"] = "https://r2.test"
+    ENV["R2_ACCESS_KEY_ID"] = "test-key"
+    ENV["R2_SECRET_ACCESS_KEY"] = "test-secret"
     yield
   ensure
     saved.each { |key, value| value ? ENV[key] = value : ENV.delete(key) }
