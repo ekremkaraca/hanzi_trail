@@ -1,5 +1,3 @@
-require "faraday"
-
 module Audio
   # Thin Azure Speech wrapper for the per-call REST endpoint. Per-call is
   # deliberate for a one-off ~4k-card corpus: the batch API adds polling
@@ -30,6 +28,8 @@ module Audio
     end
 
     def synthesize(ssml:)
+      require "faraday"
+
       attempts = 0
       begin
         attempts += 1

@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # check=error=true
 
-# This Dockerfile is designed for production, not development. Use with Kamal or build'n'run by hand:
+# This Dockerfile is designed for production, not development. Build'n'run it by hand:
 # docker build -t hanzi_trail .
 # docker run -d -p 80:80 -e RAILS_MASTER_KEY=<value from config/master.key> --name hanzi_trail hanzi_trail
 
@@ -36,7 +36,8 @@ ENV RAILS_ENV="production" \
     BUNDLE_DEPLOYMENT="1" \
     BUNDLE_PATH="/usr/local/bundle" \
     BUNDLE_WITHOUT="development" \
-    LD_PRELOAD="/usr/local/lib/libjemalloc.so"
+    LD_PRELOAD="/usr/local/lib/libjemalloc.so" \
+    MALLOC_CONF="dirty_decay_ms:1000,muzzy_decay_ms:0"
 
 # Throw-away build stage to reduce size of final image
 FROM base AS build

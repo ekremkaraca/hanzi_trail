@@ -5,9 +5,7 @@
 # URLs are composed at read time from R2_CDN_BASE — env-dependent values
 # never get baked into 4k DB rows, so re-pointing at a new CDN is an env
 # change, not a migration. The gem is require: false in the Gemfile, so
-# the explicit require below is load-bearing (its absence was the
-# "uninitialized constant Aws" prod crash).
-require "aws-sdk-s3"
+# it is loaded lazily only when a real S3 client is built.
 
 module AudioStorage
   def self.upload!(key, mp3_bytes)
@@ -42,7 +40,10 @@ module AudioStorage
   end
 
   def self.client
-    @client ||= Aws::S3::Client.new(
+    return @client if @client
+
+    require "aws-sdk-s3"
+    @client = Aws::S3::Client.new(
       endpoint: ENV.fetch("R2_ENDPOINT"),
       region: "auto",
       credentials: Aws::Credentials.new(

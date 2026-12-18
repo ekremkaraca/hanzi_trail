@@ -21,9 +21,6 @@ Rails.application.configure do
   # Enable serving of images, stylesheets, and JavaScripts from an asset server.
   # config.asset_host = "http://assets.example.com"
 
-  # Store uploaded files on the local file system (see config/storage.yml for options).
-  config.active_storage.service = :local
-
   # Fly terminates SSL before forwarding requests to Rails.
   config.assume_ssl = true
 
@@ -48,30 +45,6 @@ Rails.application.configure do
   # Single 256MB web machine: an in-process cache is plenty, and keeping it
   # off the database lets Neon scale to zero when idle (no Solid Cache reads).
   config.cache_store = :memory_store
-
-  # No background jobs are enqueued. The async adapter keeps Active Job
-  # in-process so nothing polls the database (Solid Queue was removed).
-  config.active_job.queue_adapter = :async
-
-  # Ignore bad email addresses and do not raise email delivery errors.
-  # Set this to true and configure the email server for immediate delivery to raise delivery errors.
-  # config.action_mailer.raise_delivery_errors = false
-
-  # Set host to be used by links generated in mailer templates. Keep in sync
-  # with config.hosts so reset links point at the real origin, not example.com.
-  config.action_mailer.default_url_options = {
-    host: ENV.fetch("APP_HOST", "hanzitrail.fly.dev"),
-    protocol: "https"
-  }
-
-  # Specify outgoing SMTP server. Remember to add smtp/* credentials via bin/rails credentials:edit.
-  # config.action_mailer.smtp_settings = {
-  #   user_name: Rails.application.credentials.dig(:smtp, :user_name),
-  #   password: Rails.application.credentials.dig(:smtp, :password),
-  #   address: "smtp.example.com",
-  #   port: 587,
-  #   authentication: :plain
-  # }
 
   # Enable locale fallbacks for I18n (makes lookups for any locale fall back to
   # the I18n.default_locale when a translation cannot be found).

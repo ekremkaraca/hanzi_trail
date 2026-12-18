@@ -1,6 +1,11 @@
 require_relative "boot"
 
-require "rails/all"
+require "rails"
+require "active_model/railtie"
+require "active_record/railtie"
+require "action_controller/railtie"
+require "action_view/railtie"
+require "rails/test_unit/railtie"
 
 # Require the gems listed in Gemfile, including any gems
 # you've limited to :test, :development, or :production.
@@ -14,12 +19,6 @@ module HanziTrail
     # Day-scoped features (streak, "reviewed today") must roll over at the
     # owner's local midnight, not UTC midnight.
     config.time_zone = "Europe/Istanbul"
-
-    # No model attaches files (no has_one_attached anywhere in app/), so
-    # variants are never generated. Disabling the processor keeps every
-    # console and rake run from warning about the missing
-    # image_processing gem.
-    config.active_storage.variant_processor = :disabled
 
     # Tag every log line with the request id so one request stays one
     # grep in any environment (lograge renders the line, this labels it).

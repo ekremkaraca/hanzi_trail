@@ -8,8 +8,6 @@ gem 'bcrypt', '~> 3.1'
 gem 'bootsnap', '~> 1.24', '>= 1.24.6', require: false
 gem 'faraday', '>= 2.15', require: false
 gem 'importmap-rails', '~> 2.2', '>= 2.2.3'
-gem 'jbuilder', '~> 2.15', '>= 2.15.1'
-gem 'kamal', '~> 2.11', require: false
 gem 'lograge', '>= 0.15.1'
 gem 'pg', '~> 1.6', '>= 1.6.3'
 gem 'propshaft', '~> 1.3', '>= 1.3.2'

@@ -8,8 +8,6 @@
 # block, so a run cannot leave the source bytes behind. Connection and
 # HTTP-status failures raise with the URL so a console run says what it
 # was actually trying to read.
-require "faraday"
-
 class SourceFetcher
   class FetchError < StandardError; end
 
@@ -44,6 +42,8 @@ class SourceFetcher
   end
 
   def self.fetch(url, connection, max_bytes)
+    require "faraday"
+
     # Source data should not travel in plaintext; the maintained URLs are
     # https and a custom http:// argument is almost certainly a mistake.
     raise FetchError, "refusing plaintext download: #{url} (use https)" if url.start_with?("http://")

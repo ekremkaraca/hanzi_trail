@@ -5,8 +5,6 @@
 # `backups/` and prunes anything older than RETENTION. The existing R2
 # bucket holds audio too; the prefix keeps the two sets apart, and prune
 # only ever lists/deletes inside that prefix.
-require "aws-sdk-s3"
-
 module BackupStorage
   RETENTION = 30.days
 
@@ -55,7 +53,10 @@ module BackupStorage
   end
 
   def self.client
-    @client ||= Aws::S3::Client.new(
+    return @client if @client
+
+    require "aws-sdk-s3"
+    @client = Aws::S3::Client.new(
       endpoint: ENV.fetch("R2_ENDPOINT"),
       region: "auto",
       credentials: Aws::Credentials.new(

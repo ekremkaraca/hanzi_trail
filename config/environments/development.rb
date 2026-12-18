@@ -28,27 +28,6 @@ Rails.application.configure do
   # Change to :null_store to avoid any caching.
   config.cache_store = :memory_store
 
-  # Store uploaded files on the local file system (see config/storage.yml for options).
-  config.active_storage.service = :local
-
-  # Don't care if the mailer can't send.
-  config.action_mailer.raise_delivery_errors = false
-
-  # Make template changes take effect immediately.
-  config.action_mailer.perform_caching = false
-
-  # Mailer links point at the Caddy dev proxy (see Caddyfile) so anything
-  # email-generated matches the prod-shaped https origin. Direct
-  # http://localhost:3000 still works for tooling; Caddy forwards
-  # X-Forwarded-Proto so request.ssl? is true through the proxy.
-  # config.assume_ssl stays off deliberately: it would make bare :3000
-  # look like https and silently drop Secure cookies on the unproxied port.
-  config.action_mailer.default_url_options = {
-    host: "hanzitrail.localhost",
-    port: 8443,
-    protocol: "https"
-  }
-
   # Print deprecation notices to the Rails logger.
   config.active_support.deprecation = :log
 
@@ -61,9 +40,6 @@ Rails.application.configure do
   # Append comments with runtime information tags to SQL queries in logs.
   config.active_record.query_log_tags_enabled = true
 
-  # Highlight code that enqueued background job in logs.
-  config.active_job.verbose_enqueue_logs = true
-
   # Highlight code that triggered redirect in logs.
   config.action_dispatch.verbose_redirect_logs = true
 
@@ -75,9 +51,6 @@ Rails.application.configure do
 
   # Annotate rendered view with file names.
   config.action_view.annotate_rendered_view_with_filenames = true
-
-  # Uncomment if you wish to allow Action Cable access from any origin.
-  # config.action_cable.disable_request_forgery_protection = true
 
   # Raise error when a before_action's only/except options reference missing actions.
   config.action_controller.raise_on_missing_callback_actions = true
