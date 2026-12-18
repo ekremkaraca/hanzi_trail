@@ -66,6 +66,8 @@ module Audio
     end
 
     def connection
+      require "faraday"
+
       @connection ||= Faraday.new(url: base_url) do |f|
         f.headers["Ocp-Apim-Subscription-Key"] = ENV.fetch("AZURE_SPEECH_KEY")
         f.headers["X-Microsoft-OutputFormat"] = OUTPUT_FORMAT

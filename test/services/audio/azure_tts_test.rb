@@ -1,4 +1,5 @@
 require "test_helper"
+require "faraday"
 
 module Audio
   class AzureTtsTest < ActiveSupport::TestCase

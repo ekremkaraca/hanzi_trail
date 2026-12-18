@@ -1,4 +1,5 @@
 require "test_helper"
+require "faraday"
 
 class SourceFetcherTest < ActiveSupport::TestCase
   URL = "https://example.com/sources/pinyin.txt".freeze
