@@ -26,9 +26,9 @@ RUN test "$(cat /tmp/.ruby-version)" = "$RUBY_VERSION" || \
     { echo "Dockerfile ARG RUBY_VERSION=$RUBY_VERSION disagrees with .ruby-version ($(cat /tmp/.ruby-version))"; exit 1; } && \
     rm /tmp/.ruby-version
 
-# Install base packages. bash is needed by bin/docker-entrypoint;
-# postgresql18-client provides pg_dump 18.x matching the PostgreSQL 18 server.
-RUN apk add --no-cache bash curl jemalloc postgresql18-client tzdata vips && \
+# Install base packages. postgresql18-client provides pg_dump 18.x
+# matching the PostgreSQL 18 server.
+RUN apk add --no-cache curl jemalloc postgresql18-client tzdata && \
     ln -s /usr/lib/libjemalloc.so.2 /usr/local/lib/libjemalloc.so
 
 # Set production environment variables and enable jemalloc for reduced memory usage and latency.
@@ -43,7 +43,7 @@ ENV RAILS_ENV="production" \
 FROM base AS build
 
 # Install packages needed to build gems
-RUN apk add --no-cache build-base git libpq-dev pkgconf vips-dev yaml-dev
+RUN apk add --no-cache build-base git libpq-dev pkgconf yaml-dev
 
 # Install application gems
 COPY vendor/* ./vendor/
