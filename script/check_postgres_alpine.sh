@@ -6,9 +6,8 @@
 #   POSTGRES_ALPINE_IMAGE=postgres:17-alpine EXPECTED_PG_MAJOR=17 \
 #     ./script/check_postgres_alpine.sh
 #
-# Note: pg_dump refuses newer server majors. The app Dockerfile currently
-# installs Debian trixie's postgresql-client 17.x, so use 17-alpine unless
-# the image installs a PG18 pg_dump client.
+# Note: pg_dump refuses newer server majors. The app Dockerfile installs
+# Alpine's postgresql18-client (pg_dump 18.x), matching postgres:18-alpine.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
