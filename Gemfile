@@ -36,5 +36,5 @@ group :test do
   gem 'capybara'
   gem 'rexml' # SSML well-formedness assertions (no longer bundled transitively)
   gem 'selenium-webdriver'
-  gem 'simplecov', '~> 1.1', require: false
+  gem 'simplecov', '~> 1.3', require: false
 end
