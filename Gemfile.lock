@@ -1,7 +1,7 @@
 GEM
   remote: https://rubygems.org/
   specs:
-    action_policy (0.7.8)
+    action_policy (0.7.9)
       ruby-next-core (>= 1.0)
     action_text-trix (2.1.21)
       railties
@@ -414,7 +414,7 @@ DEPENDENCIES
   web-console
 
 CHECKSUMS
-  action_policy (0.7.8) sha256=26d136c9719eb885cf4e66b82f755e36a303fd028c36e113f1e1d64ab371c090
+  action_policy (0.7.9) sha256=eb1e1b9af966dc6bb59e62aed2f1dff1b7b3652da5c3d2564fb06cdcc2358013
   action_text-trix (2.1.21) sha256=819376b7972a2f6a94263b66aa9199efd16a1349999aefb83ca691cb33dca982
   actioncable (8.1.4.1) sha256=007670f7297973e94809e9f32a56624a7aa60b6e9d6696cd078064ce86d1c7fc
   actionmailbox (8.1.4.1) sha256=18b43dd842bf3a3e31b8e38b7917c21e48c128fc8b263c893481cc66ee1a8f78
